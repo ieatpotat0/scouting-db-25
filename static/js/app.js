@@ -204,7 +204,10 @@ function applyDisplayPrefs() {
   document.getElementById("pick-dock").classList.toggle("open", state.pickDockOpen);
   document.getElementById("toggle-picklist-btn").classList.toggle("btn-active", state.pickDockOpen);
   document.getElementById("open-customize-btn").classList.toggle("btn-toggled", state.customizeOpen);
-  document.getElementById("customize-drawer").classList.toggle("open", state.customizeOpen);
+  const drawer = document.getElementById("customize-drawer");
+  drawer.classList.toggle("open", state.customizeOpen);
+  drawer.inert = !state.customizeOpen;
+  drawer.setAttribute("aria-hidden", String(!state.customizeOpen));
   document.getElementById("customize-backdrop").classList.toggle("open", state.customizeOpen);
   syncCustomizeControls();
 }
@@ -411,7 +414,7 @@ function renderDashboardTableView() {
     ? `${fmtNum(kpis.topMatch.score, 0)} pts <span class="sub">(Team ${kpis.topMatch.teamnum}, M${kpis.topMatch.matchnum})</span>`
     : "—";
   const eventBadge = hasEvent
-    ? `<span class="event-pill" title="${esc(state.event.name)}">${esc(state.event.eventKey.toUpperCase())} · ${state.event.teamCount} teams · ${state.event.matchCount} matches</span>`
+    ? `<button class="event-pill" id="ribbon-event-btn" title="Sync FRC Event / Upload Data (${esc(state.event.name)})">${esc(state.event.eventKey.toUpperCase())} · ${state.event.teamCount} teams · ${state.event.matchCount} matches</button>`
     : "";
 
   let myTeamChip = "";
@@ -446,6 +449,8 @@ function renderDashboardTableView() {
     </div>
   `;
 
+  const evBtn = document.getElementById("ribbon-event-btn");
+  if (evBtn) evBtn.onclick = openUploadModal;
   const myBtn = document.getElementById("ribbon-myteam-btn");
   if (myBtn && state.myTeam) myBtn.onclick = () => openTeamBreakdown(state.myTeam);
 
@@ -1933,7 +1938,8 @@ async function openMatchVideoModal(matchKey) {
             id="match-yt-iframe"
             src="${esc(m.embedUrl)}"
             title="${esc(m.label)} Match Video"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
             allowfullscreen></iframe>
         </div>`
       : `<div class="video-frame-wrap">
@@ -2357,7 +2363,8 @@ function closeCustomizeDrawer() {
 function openUploadModal() {
   const sel = document.getElementById("schema-template-select");
   sel.innerHTML = state.templates.map((t) => `<option value="${esc(t.id)}" ${t.seasonId === state.config?.seasonId ? "selected" : ""}>${esc(t.seasonName)}</option>`).join("");
-  document.getElementById("sync-event-key").value = state.event?.eventKey || "2026casnv";
+  const curKey = state.event?.eventKey || "";
+  document.getElementById("sync-event-key").value = (!curKey || curKey.endsWith("demo")) ? "2026casnv" : curKey;
   document.getElementById("sync-my-team").value = state.myTeam ? String(state.myTeam) : "";
   document.getElementById("sync-tba-key").value = "";
   document.getElementById("sync-tba-key").placeholder = state.hasTbaKey ? "Saved locally (enter new key to replace)" : "Optional X-TBA-Auth-Key";
@@ -2451,6 +2458,10 @@ function bindEvents() {
   document.getElementById("open-customize-btn").onclick = () => (state.customizeOpen ? closeCustomizeDrawer() : openCustomizeDrawer());
   document.getElementById("customize-close-btn").onclick = closeCustomizeDrawer;
   document.getElementById("customize-backdrop").onclick = closeCustomizeDrawer;
+  document.getElementById("cust-open-sync-btn").onclick = () => {
+    closeCustomizeDrawer();
+    openUploadModal();
+  };
 
   document.getElementById("video-close-btn").onclick = closeMatchVideoModal;
   document.getElementById("video-modal").onclick = (e) => { if (e.target.id === "video-modal") closeMatchVideoModal(); };

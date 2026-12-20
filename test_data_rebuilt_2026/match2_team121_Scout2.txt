@@ -1,0 +1,16 @@
+YOURNAME: Scout 2
+TEAMNUM: 121
+MATCHNUM_TEAMNUM: 2_121
+MATCHNUM: 2
+COLOR: Blue
+AUTO_FUEL: 17
+AUTO_TOWER: false
+TELE_FUEL: 43
+ENDGAME_FUEL: 16
+FUEL_PASSED: 9
+TRENCH: true
+BUMP: true
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: None
+NOTES: Steady active shift scoring, reliable floor intake.

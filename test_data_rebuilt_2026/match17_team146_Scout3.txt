@@ -1,0 +1,16 @@
+YOURNAME: Scout 3
+TEAMNUM: 146
+MATCHNUM_TEAMNUM: 17_146
+MATCHNUM: 17
+COLOR: Blue
+AUTO_FUEL: 2
+AUTO_TOWER: false
+TELE_FUEL: 5
+ENDGAME_FUEL: 2
+FUEL_PASSED: 7
+TRENCH: false
+BUMP: false
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: None
+NOTES: Fast traversal over bump, moderate fuel rate.

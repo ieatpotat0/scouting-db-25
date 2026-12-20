@@ -1,0 +1,16 @@
+YOURNAME: Scout 4
+TEAMNUM: 115
+MATCHNUM_TEAMNUM: 10_115
+MATCHNUM: 10
+COLOR: Red
+AUTO_FUEL: 14
+AUTO_TOWER: false
+TELE_FUEL: 40
+ENDGAME_FUEL: 19
+FUEL_PASSED: 28
+TRENCH: true
+BUMP: true
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: Level 1
+NOTES: Strong auto fuel burst, steady active shift output.

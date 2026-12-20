@@ -203,7 +203,7 @@ export function renderCompareMetricLine(key, canvas, teams, metricKey, metricLab
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      animation: { duration: 160 },
+      animation: { duration: 480, easing: "easeOutQuart" },
       onHover: (evt, elements) => {
         evt.native.target.style.cursor = elements.length ? "pointer" : "default";
       },
@@ -282,7 +282,7 @@ export function renderCompareEnumBar(key, canvas, teams, enumKey, enumValues) {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      animation: { duration: 160 },
+      animation: { duration: 480, easing: "easeOutQuart" },
       plugins: {
         legend: {
           position: "top",
@@ -334,7 +334,7 @@ export function renderTeamPhaseBar(key, canvas, team, config) {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      animation: { duration: 160 },
+      animation: { duration: 480, easing: "easeOutQuart" },
       plugins: {
         legend: {
           position: "top",
@@ -400,7 +400,7 @@ export function renderTeamLinesChart(key, canvas, team, metricDefs, onPointClick
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      animation: { duration: 160 },
+      animation: { duration: 480, easing: "easeOutQuart" },
       onClick: (evt, elements, ch) => {
         if (!elements.length || !onPointClick) return;
         const el = elements[0];
@@ -456,7 +456,7 @@ export function renderTeamEnumBar(key, canvas, team, enumKey, enumValues) {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      animation: { duration: 160 },
+      animation: { duration: 480, easing: "easeOutQuart" },
       plugins: {
         legend: { display: false },
         tooltip: {

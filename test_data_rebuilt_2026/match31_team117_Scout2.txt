@@ -1,0 +1,16 @@
+YOURNAME: Scout 2
+TEAMNUM: 117
+MATCHNUM_TEAMNUM: 31_117
+MATCHNUM: 31
+COLOR: Red
+AUTO_FUEL: 6
+AUTO_TOWER: false
+TELE_FUEL: 17
+ENDGAME_FUEL: 6
+FUEL_PASSED: 31
+TRENCH: true
+BUMP: true
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: Level 1
+NOTES: Accurate high-volume shooter from trench side.

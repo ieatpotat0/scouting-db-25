@@ -1,0 +1,16 @@
+YOURNAME: Scout 4
+TEAMNUM: 111
+MATCHNUM_TEAMNUM: 37_111
+MATCHNUM: 37
+COLOR: Red
+AUTO_FUEL: 17
+AUTO_TOWER: false
+TELE_FUEL: 54
+ENDGAME_FUEL: 25
+FUEL_PASSED: 30
+TRENCH: true
+BUMP: true
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: Level 2
+NOTES: Accurate high-volume shooter from trench side.

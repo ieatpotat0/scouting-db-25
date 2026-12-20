@@ -1,0 +1,16 @@
+YOURNAME: Scout 3
+TEAMNUM: 131
+MATCHNUM_TEAMNUM: 5_131
+MATCHNUM: 5
+COLOR: Blue
+AUTO_FUEL: 4
+AUTO_TOWER: false
+TELE_FUEL: 25
+ENDGAME_FUEL: 11
+FUEL_PASSED: 18
+TRENCH: true
+BUMP: false
+DEFENDING: true
+GROUNDPICKUP: true
+ENDGAME: Level 1
+NOTES: Solid defender, staged near tower before endgame.

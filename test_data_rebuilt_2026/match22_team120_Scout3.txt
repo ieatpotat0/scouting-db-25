@@ -1,0 +1,16 @@
+YOURNAME: Scout 3
+TEAMNUM: 120
+MATCHNUM_TEAMNUM: 22_120
+MATCHNUM: 22
+COLOR: Red
+AUTO_FUEL: 15
+AUTO_TOWER: false
+TELE_FUEL: 50
+ENDGAME_FUEL: 15
+FUEL_PASSED: 22
+TRENCH: true
+BUMP: false
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: Level 1
+NOTES: Steady active shift scoring, reliable floor intake.

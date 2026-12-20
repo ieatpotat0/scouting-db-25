@@ -1,0 +1,16 @@
+YOURNAME: Scout 2
+TEAMNUM: 126
+MATCHNUM_TEAMNUM: 25_126
+MATCHNUM: 25
+COLOR: Red
+AUTO_FUEL: 14
+AUTO_TOWER: false
+TELE_FUEL: 39
+ENDGAME_FUEL: 15
+FUEL_PASSED: 7
+TRENCH: true
+BUMP: false
+DEFENDING: true
+GROUNDPICKUP: true
+ENDGAME: Level 1
+NOTES: Disrupted neutral zone intake lanes, passed fuel back.

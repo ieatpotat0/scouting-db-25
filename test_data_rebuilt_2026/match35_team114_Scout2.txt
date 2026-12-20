@@ -1,0 +1,16 @@
+YOURNAME: Scout 2
+TEAMNUM: 114
+MATCHNUM_TEAMNUM: 35_114
+MATCHNUM: 35
+COLOR: Blue
+AUTO_FUEL: 12
+AUTO_TOWER: true
+TELE_FUEL: 56
+ENDGAME_FUEL: 19
+FUEL_PASSED: 31
+TRENCH: false
+BUMP: true
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: None
+NOTES: Strong auto fuel burst, steady active shift output.

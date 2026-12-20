@@ -1,0 +1,16 @@
+YOURNAME: Scout 3
+TEAMNUM: 141
+MATCHNUM_TEAMNUM: 8_141
+MATCHNUM: 8
+COLOR: Blue
+AUTO_FUEL: 2
+AUTO_TOWER: false
+TELE_FUEL: 7
+ENDGAME_FUEL: 3
+FUEL_PASSED: 17
+TRENCH: true
+BUMP: true
+DEFENDING: true
+GROUNDPICKUP: true
+ENDGAME: None
+NOTES: Played defense on opposing cycler during inactive shift.

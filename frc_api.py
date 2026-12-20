@@ -11,6 +11,7 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
+import ssl
 from concurrent.futures import ThreadPoolExecutor
 from html import unescape
 from typing import Any
@@ -24,10 +25,32 @@ COMP_LEVEL_ORDER = {"qm": 0, "ef": 1, "qf": 2, "sf": 3, "f": 4}
 COMP_LEVEL_LABELS = {"qm": "Quals", "ef": "Octos", "qf": "Quarters", "sf": "Playoff", "f": "Finals"}
 
 
+def _build_ssl_context() -> ssl.SSLContext:
+    try:
+        import certifi  # type: ignore
+        return ssl.create_default_context(cafile=certifi.where())
+    except Exception:
+        return ssl.create_default_context()
+
+
+_SSL_CTX = _build_ssl_context()
+
+
 def validate_event_key(event_key: str) -> str:
-    clean = (event_key or "").strip().lower()
+    raw = (event_key or "").strip()
+    # Extract event key if user pasted a TBA, Statbotics, or FIRST Events URL
+    m_url = re.search(r"(?:thebluealliance\.com|statbotics\.io)/event/([0-9]{4}[a-zA-Z0-9]{2,12})", raw)
+    if m_url:
+        raw = m_url.group(1)
+    else:
+        m_first = re.search(r"frc-events\.firstinspires\.org/([0-9]{4})/([a-zA-Z0-9]{2,12})", raw)
+        if m_first:
+            raw = f"{m_first.group(1)}{m_first.group(2)}"
+    clean = re.sub(r"[\s_-]+", "", raw).lower()
     if not re.match(r"^[0-9]{4}[a-z0-9]{2,12}$", clean):
-        raise ValueError(f"Invalid FRC event key '{event_key}'. Example: 2026casnv or 2025casj")
+        raise ValueError(
+            f"Invalid FRC event key '{event_key}'. Enter an event key (e.g. 2026casnv) or paste a TBA/Statbotics event URL."
+        )
     return clean
 
 
@@ -36,7 +59,7 @@ def _http_get_text(url: str, headers: dict[str, str] | None = None, timeout: flo
     if headers:
         hdrs.update(headers)
     req = urllib.request.Request(url, headers=hdrs)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    with urllib.request.urlopen(req, timeout=timeout, context=_SSL_CTX) as resp:
         return resp.read().decode("utf-8", errors="replace")
 
 
@@ -401,7 +424,7 @@ def _fetch_tba_api_v3(event_key: str, api_key: str) -> dict[str, Any]:
 # Tier 2: statbotics api v3 (no key)
 
 def _enrich_from_statbotics(event_key: str, teams: dict[int, dict[str, Any]], matches: list[dict[str, Any]]) -> bool:
-    """Best-effort enrichment with Statbotics EPA + match predictions (gracefully skips if offline)."""
+    """Best-effort enrichment with Statbotics EPA + match predictions (skips if unavailable)."""
     enriched = False
     try:
         te_list = _http_get_json(f"{STATBOTICS_API_BASE}/team_events?event={event_key}&limit=100", timeout=4.5)

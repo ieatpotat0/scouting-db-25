@@ -1,0 +1,16 @@
+YOURNAME: Scout 2
+TEAMNUM: 136
+MATCHNUM_TEAMNUM: 17_136
+MATCHNUM: 17
+COLOR: Red
+AUTO_FUEL: 5
+AUTO_TOWER: false
+TELE_FUEL: 14
+ENDGAME_FUEL: 7
+FUEL_PASSED: 19
+TRENCH: true
+BUMP: true
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: None
+NOTES: Fast traversal over bump, moderate fuel rate.

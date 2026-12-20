@@ -1,8 +1,8 @@
 # FRC Scouting Dashboard
 
-Offline-first FRC scouting dashboard built for projector analysis and alliance selection meetings. Combines official competition data (The Blue Alliance + Statbotics + built-in OPR/DPR/CCWM), in-app FIRST YouTube match video, 3v3 matchups, and scouted `.txt` files in a local SQLite database.
+FRC scouting dashboard built for projector analysis and alliance selection meetings. Pulls official competition data via The Blue Alliance, Statbotics, and FIRST Robotics YouTube APIs (pre-loaded before launch or synced live) alongside scouted `.txt` match reports in a local SQLite database.
 
-Configured by default for the **2026 REBUILT** demo (`2026casnv`) and driven by `game_config.json` so any season's scoring fields can be swapped in without code changes.
+Configured by default with an anonymized **2026 REBUILT** demo dataset and driven by `game_config.json` so any season's scoring fields can be swapped in without code changes.
 
 ## Screenshots
 
@@ -53,7 +53,7 @@ Open `http://127.0.0.1:5000`. Optionally set `TBA_API_KEY` (or enter it in **Syn
 
 ## Adapting for a New Season
 
-Edit `game_config.json` (or pick a schema under `configs/` inside **Sync & Data**) to update scoring fields, point weights, presets, and charts. Sample datasets live in `test_data_2026casnv/` (REBUILT 2026) and `test_data/` (Reefscape 2025).
+Edit `game_config.json` (or pick a schema under `configs/` inside **Sync & Data**) to update scoring fields, point weights, presets, and charts. Sample datasets live in `test_data_rebuilt_2026/` (REBUILT 2026) and `test_data/` (Reefscape 2025).
 
 ## Tests
 

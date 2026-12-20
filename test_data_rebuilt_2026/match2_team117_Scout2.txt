@@ -1,0 +1,16 @@
+YOURNAME: Scout 2
+TEAMNUM: 117
+MATCHNUM_TEAMNUM: 2_117
+MATCHNUM: 2
+COLOR: Red
+AUTO_FUEL: 0
+AUTO_TOWER: true
+TELE_FUEL: 23
+ENDGAME_FUEL: 8
+FUEL_PASSED: 27
+TRENCH: true
+BUMP: true
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: Level 2
+NOTES: Strong auto fuel burst, steady active shift output.

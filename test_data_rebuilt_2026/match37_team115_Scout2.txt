@@ -1,0 +1,16 @@
+YOURNAME: Scout 2
+TEAMNUM: 115
+MATCHNUM_TEAMNUM: 37_115
+MATCHNUM: 37
+COLOR: Blue
+AUTO_FUEL: 0
+AUTO_TOWER: true
+TELE_FUEL: 43
+ENDGAME_FUEL: 15
+FUEL_PASSED: 16
+TRENCH: true
+BUMP: true
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: Level 2
+NOTES: Fast hub cycles, cleared neutral zone early.

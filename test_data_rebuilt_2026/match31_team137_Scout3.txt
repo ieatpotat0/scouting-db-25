@@ -1,0 +1,16 @@
+YOURNAME: Scout 3
+TEAMNUM: 137
+MATCHNUM_TEAMNUM: 31_137
+MATCHNUM: 31
+COLOR: Blue
+AUTO_FUEL: 8
+AUTO_TOWER: false
+TELE_FUEL: 19
+ENDGAME_FUEL: 6
+FUEL_PASSED: 11
+TRENCH: false
+BUMP: false
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: None
+NOTES: Consistent auto path, slight delay lining up tower.

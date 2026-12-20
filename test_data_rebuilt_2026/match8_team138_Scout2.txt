@@ -1,0 +1,16 @@
+YOURNAME: Scout 2
+TEAMNUM: 138
+MATCHNUM_TEAMNUM: 8_138
+MATCHNUM: 8
+COLOR: Red
+AUTO_FUEL: 4
+AUTO_TOWER: false
+TELE_FUEL: 8
+ENDGAME_FUEL: 3
+FUEL_PASSED: 13
+TRENCH: true
+BUMP: true
+DEFENDING: true
+GROUNDPICKUP: true
+ENDGAME: Level 1
+NOTES: Solid defender, staged near tower before endgame.

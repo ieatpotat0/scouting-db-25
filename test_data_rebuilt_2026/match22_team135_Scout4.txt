@@ -1,0 +1,16 @@
+YOURNAME: Scout 4
+TEAMNUM: 135
+MATCHNUM_TEAMNUM: 22_135
+MATCHNUM: 22
+COLOR: Red
+AUTO_FUEL: 3
+AUTO_TOWER: false
+TELE_FUEL: 6
+ENDGAME_FUEL: 3
+FUEL_PASSED: 15
+TRENCH: false
+BUMP: true
+DEFENDING: true
+GROUNDPICKUP: true
+ENDGAME: None
+NOTES: Disrupted neutral zone intake lanes, passed fuel back.

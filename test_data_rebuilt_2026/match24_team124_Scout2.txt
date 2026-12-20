@@ -1,0 +1,16 @@
+YOURNAME: Scout 2
+TEAMNUM: 124
+MATCHNUM_TEAMNUM: 24_124
+MATCHNUM: 24
+COLOR: Red
+AUTO_FUEL: 7
+AUTO_TOWER: false
+TELE_FUEL: 15
+ENDGAME_FUEL: 6
+FUEL_PASSED: 7
+TRENCH: true
+BUMP: true
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: Level 1
+NOTES: Fast traversal over bump, moderate fuel rate.

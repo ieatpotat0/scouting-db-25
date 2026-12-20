@@ -1,0 +1,16 @@
+YOURNAME: Scout 4
+TEAMNUM: 122
+MATCHNUM_TEAMNUM: 20_122
+MATCHNUM: 20
+COLOR: Blue
+AUTO_FUEL: 8
+AUTO_TOWER: false
+TELE_FUEL: 22
+ENDGAME_FUEL: 7
+FUEL_PASSED: 11
+TRENCH: true
+BUMP: false
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: None
+NOTES: Steady active shift scoring, reliable floor intake.

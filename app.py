@@ -1,4 +1,4 @@
-"""Offline-first FRC scouting dashboard server."""
+"""FRC scouting dashboard server with TBA/Statbotics sync and in-app match video."""
 
 from __future__ import annotations
 
@@ -699,10 +699,10 @@ def api_event_sync():
             if m["comp_level"] == "f" or (m["comp_level"] == "qm" and m["match_number"] <= 6):
                 _add_if_needed(m)
 
-        limit = int(body.get("prefetchLimit", 14) or 14)
-        to_fetch = priority[: max(0, min(limit, 30))]
+        limit = int(body.get("prefetchLimit", 24) or 24)
+        to_fetch = priority[: max(0, min(limit, 40))]
         if to_fetch:
-            fetched_map = frc_api.prefetch_match_videos(to_fetch, tba_api_key=effective_key)
+            fetched_map = frc_api.prefetch_match_videos(to_fetch, tba_api_key=effective_key, max_workers=8)
             for mk, detail in fetched_map.items():
                 db.update_match_video_and_breakdown(mk, detail, db_path=db_path)
                 if detail.get("video_key"):
@@ -1005,8 +1005,10 @@ def api_event_match_detail(match_key: str):
         return jsonify({"error": f"Match '{match_key}' not found in synced event."}), 404
 
     fetch_warning = ""
-    needs_fetch = (not match["video_key"] and match["has_video"]) or (
-        not match["breakdown"] and match["status"] == "completed"
+    is_demo_event = str(match.get("event_key") or "").lower().endswith("demo")
+    needs_fetch = (not is_demo_event) and (
+        (not match["video_key"] and match["has_video"])
+        or (not match["breakdown"] and match["status"] == "completed")
     )
     if needs_fetch:
         try:
@@ -1014,7 +1016,7 @@ def api_event_match_detail(match_key: str):
             db.update_match_video_and_breakdown(match_key, detail, db_path=db_path)
             match = db.fetch_official_match_by_key(match_key, db_path=db_path) or match
         except Exception as exc:
-            fetch_warning = f"Offline or TBA unavailable for live video lookup ({exc}). Showing cached data."
+            fetch_warning = f"TBA unavailable for live video lookup ({exc}). Showing cached data."
 
     cfg = _load_active_config()
     primary_key = cfg.get("primaryMetric", "total_points")
@@ -1096,8 +1098,8 @@ def api_event_match_detail(match_key: str):
             "hasVideo": bool(match["has_video"] or video_key),
             "videoKey": video_key,
             "youtubeUrl": f"https://www.youtube.com/watch?v={video_key}" if video_key else "",
-            "embedUrl": f"https://www.youtube-nocookie.com/embed/{video_key}?rel=0" if video_key else "",
-            "tbaUrl": f"https://www.thebluealliance.com/match/{match['match_key']}",
+            "embedUrl": f"https://www.youtube.com/embed/{video_key}?rel=0&modestbranding=1" if video_key else "",
+            "tbaUrl": "" if is_demo_event else f"https://www.thebluealliance.com/match/{match['match_key']}",
         },
         "teamInfo": team_info,
         "breakdownRows": breakdown_rows,

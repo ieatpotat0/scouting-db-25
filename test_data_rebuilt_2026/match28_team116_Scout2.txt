@@ -1,0 +1,16 @@
+YOURNAME: Scout 2
+TEAMNUM: 116
+MATCHNUM_TEAMNUM: 28_116
+MATCHNUM: 28
+COLOR: Red
+AUTO_FUEL: 17
+AUTO_TOWER: false
+TELE_FUEL: 51
+ENDGAME_FUEL: 20
+FUEL_PASSED: 33
+TRENCH: true
+BUMP: true
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: Level 2
+NOTES: Consistent auto path, slight delay lining up tower.

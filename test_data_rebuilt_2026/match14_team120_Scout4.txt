@@ -1,0 +1,16 @@
+YOURNAME: Scout 4
+TEAMNUM: 120
+MATCHNUM_TEAMNUM: 14_120
+MATCHNUM: 14
+COLOR: Blue
+AUTO_FUEL: 10
+AUTO_TOWER: false
+TELE_FUEL: 27
+ENDGAME_FUEL: 12
+FUEL_PASSED: 29
+TRENCH: true
+BUMP: false
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: None
+NOTES: Good passing during inactive hub, solid climb attempt.

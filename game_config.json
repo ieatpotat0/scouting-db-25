@@ -84,7 +84,7 @@
   "defaultCompareCharts": ["total_points", "auto_fuel", "tele_fuel", "endgame_fuel", "fuel_passed", "endgame"],
   "teamDetailCharts": [
     { "key": "fuel_breakdown", "label": "Fuel Scored & Passed per Match", "type": "lines", "metrics": ["auto_fuel", "tele_fuel", "endgame_fuel", "fuel_passed"] },
-    { "key": "phase_totals", "label": "Points by Phase", "type": "lines", "metrics": ["auto_points", "teleop_points", "endgame_points"] },
+    { "key": "phase_totals", "label": "Phase Trend Over Matches", "type": "lines", "metrics": ["auto_points", "teleop_points", "endgame_points"] },
     { "key": "endgame_dist", "label": "Tower Climb Distribution", "type": "enum", "field": "endgame" }
   ]
 }

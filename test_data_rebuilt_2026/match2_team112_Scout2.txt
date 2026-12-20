@@ -1,0 +1,16 @@
+YOURNAME: Scout 2
+TEAMNUM: 112
+MATCHNUM_TEAMNUM: 2_112
+MATCHNUM: 2
+COLOR: Red
+AUTO_FUEL: 0
+AUTO_TOWER: true
+TELE_FUEL: 46
+ENDGAME_FUEL: 14
+FUEL_PASSED: 19
+TRENCH: true
+BUMP: true
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: Level 3
+NOTES: Smooth shuttle in inactive shifts, quick active dump.

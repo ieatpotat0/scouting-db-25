@@ -1,0 +1,16 @@
+YOURNAME: Scout 3
+TEAMNUM: 143
+MATCHNUM_TEAMNUM: 12_143
+MATCHNUM: 12
+COLOR: Red
+AUTO_FUEL: 2
+AUTO_TOWER: false
+TELE_FUEL: 6
+ENDGAME_FUEL: 3
+FUEL_PASSED: 19
+TRENCH: false
+BUMP: true
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: None
+NOTES: Good passing during inactive hub, solid climb attempt.

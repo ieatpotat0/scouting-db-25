@@ -1,0 +1,16 @@
+YOURNAME: Scout 2
+TEAMNUM: 120
+MATCHNUM_TEAMNUM: 26_120
+MATCHNUM: 26
+COLOR: Red
+AUTO_FUEL: 14
+AUTO_TOWER: false
+TELE_FUEL: 44
+ENDGAME_FUEL: 15
+FUEL_PASSED: 29
+TRENCH: true
+BUMP: false
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: Level 1
+NOTES: Good passing during inactive hub, solid climb attempt.
