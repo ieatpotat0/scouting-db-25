@@ -1,0 +1,16 @@
+YOURNAME: Casey
+TEAMNUM: 1868
+MATCHNUM_TEAMNUM: 14_1868
+MATCHNUM: 14
+COLOR: Red
+AUTO_FUEL: 0
+AUTO_TOWER: true
+TELE_FUEL: 44
+ENDGAME_FUEL: 16
+FUEL_PASSED: 22
+TRENCH: true
+BUMP: true
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: None
+NOTES: Consistent auto path, slight delay lining up tower.

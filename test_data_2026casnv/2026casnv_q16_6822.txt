@@ -1,0 +1,16 @@
+YOURNAME: Sam
+TEAMNUM: 6822
+MATCHNUM_TEAMNUM: 16_6822
+MATCHNUM: 16
+COLOR: Blue
+AUTO_FUEL: 5
+AUTO_TOWER: false
+TELE_FUEL: 14
+ENDGAME_FUEL: 6
+FUEL_PASSED: 9
+TRENCH: false
+BUMP: true
+DEFENDING: true
+GROUNDPICKUP: true
+ENDGAME: Level 1
+NOTES: Played defense on opposing cycler during inactive shift.

@@ -1,0 +1,16 @@
+YOURNAME: Alex
+TEAMNUM: 254
+MATCHNUM_TEAMNUM: 16_254
+MATCHNUM: 16
+COLOR: Red
+AUTO_FUEL: 6
+AUTO_TOWER: true
+TELE_FUEL: 55
+ENDGAME_FUEL: 26
+FUEL_PASSED: 17
+TRENCH: true
+BUMP: true
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: Level 2
+NOTES: Accurate high-volume shooter from trench side.

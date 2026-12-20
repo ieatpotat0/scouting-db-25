@@ -1,0 +1,16 @@
+YOURNAME: Alex
+TEAMNUM: 1967
+MATCHNUM_TEAMNUM: 25_1967
+MATCHNUM: 25
+COLOR: Red
+AUTO_FUEL: 14
+AUTO_TOWER: false
+TELE_FUEL: 39
+ENDGAME_FUEL: 15
+FUEL_PASSED: 7
+TRENCH: true
+BUMP: false
+DEFENDING: true
+GROUNDPICKUP: true
+ENDGAME: Level 1
+NOTES: Disrupted neutral zone intake lanes, passed fuel back.

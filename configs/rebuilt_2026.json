@@ -1,0 +1,90 @@
+{
+  "seasonId": "rebuilt-2026",
+  "seasonYear": 2026,
+  "seasonName": "REBUILT 2026",
+  "eventName": "FRC Competition Scouting",
+  "description": "2026 FRC REBUILT schema (Fuel, Hub shifts, Tower climbs). Swap or edit for 2027 after Kickoff.",
+  "phases": [
+    { "key": "auto", "label": "Auto", "color": "#0052CC" },
+    { "key": "teleop", "label": "Teleop", "color": "#0F7B5F" },
+    { "key": "endgame", "label": "Endgame", "color": "#C26D00" }
+  ],
+  "legacyKeyAliases": {
+    "YOURNAME": "scoutername",
+    "SCOUTER": "scoutername",
+    "SCOUT": "scoutername",
+    "MATCH": "matchnum",
+    "MATCH_NUM": "matchnum",
+    "TEAM": "teamnum",
+    "TEAM_NUM": "teamnum",
+    "ALLIANCE": "color"
+  },
+  "ignoreKeys": ["MATCHNUM_TEAMNUM"],
+  "fields": [
+    { "key": "startingpos", "label": "Start Pos", "shortLabel": "Start", "type": "int", "phase": "meta", "default": 1, "points": 0, "showInTable": false },
+    { "key": "auto_fuel", "label": "Auto Fuel", "shortLabel": "A.Fuel", "type": "int", "phase": "auto", "default": 0, "points": 1, "showInTable": true },
+    { "key": "auto_tower", "label": "Auto Tower L1", "shortLabel": "A.Twr%", "type": "bool", "phase": "auto", "default": false, "points": 15, "showInTable": true },
+    { "key": "tele_fuel", "label": "Teleop Fuel", "shortLabel": "T.Fuel", "type": "int", "phase": "teleop", "default": 0, "points": 1, "showInTable": true },
+    { "key": "endgame_fuel", "label": "Endgame Fuel", "shortLabel": "E.Fuel", "type": "int", "phase": "teleop", "default": 0, "points": 1, "showInTable": true },
+    { "key": "fuel_passed", "label": "Fuel Passed", "shortLabel": "Pass", "type": "int", "phase": "teleop", "default": 0, "points": 0, "showInTable": true },
+    { "key": "trench", "label": "Under Trench", "shortLabel": "Trn%", "type": "bool", "phase": "roles", "default": false, "points": 0, "showInTable": true },
+    { "key": "bump", "label": "Over Bump", "shortLabel": "Bmp%", "type": "bool", "phase": "roles", "default": false, "points": 0, "showInTable": true },
+    { "key": "defending", "label": "Defense", "shortLabel": "Def%", "type": "bool", "phase": "roles", "default": false, "points": 0, "showInTable": true },
+    { "key": "groundpickup", "label": "Ground Intake", "shortLabel": "Gnd%", "type": "bool", "phase": "roles", "default": false, "points": 0, "showInTable": true },
+    {
+      "key": "endgame",
+      "label": "Tower Climb",
+      "shortLabel": "Tower",
+      "type": "enum",
+      "phase": "endgame",
+      "default": "None",
+      "enumValues": ["Level 3", "Level 2", "Level 1", "None"],
+      "noneValue": "None",
+      "pointsMap": {
+        "Level 3": 30,
+        "Level 2": 20,
+        "Level 1": 10,
+        "None": 0
+      },
+      "showInTable": true
+    }
+  ],
+  "computedMetrics": [
+    { "key": "auto_points", "label": "Auto Pts", "shortLabel": "Auto", "category": "Points", "op": "phase_points", "phase": "auto" },
+    { "key": "teleop_points", "label": "Teleop Pts", "shortLabel": "Tele", "category": "Points", "op": "phase_points", "phase": "teleop" },
+    { "key": "endgame_points", "label": "Tower Pts", "shortLabel": "End", "category": "Points", "op": "phase_points", "phase": "endgame" },
+    { "key": "total_points", "label": "Total Points", "shortLabel": "Total", "category": "Points", "op": "sum_metrics", "metrics": ["auto_points", "teleop_points", "endgame_points"] },
+    { "key": "total_fuel", "label": "Total Fuel", "shortLabel": "Fuel", "category": "Fuel", "op": "sum", "fields": ["auto_fuel", "tele_fuel", "endgame_fuel"] },
+    { "key": "active_fuel", "label": "Tele + End Fuel", "shortLabel": "Act.F", "category": "Fuel", "op": "sum", "fields": ["tele_fuel", "endgame_fuel"] }
+  ],
+  "primaryMetric": "total_points",
+  "primaryEnumField": "endgame",
+  "presets": {
+    "all_numbers": {
+      "label": "All Numbers",
+      "columns": [
+        "total_points", "auto_points", "teleop_points", "endgame_points",
+        "auto_fuel", "tele_fuel", "endgame_fuel", "total_fuel",
+        "fuel_passed", "auto_tower", "endgame"
+      ]
+    },
+    "auto": {
+      "label": "Auto",
+      "columns": ["auto_points", "auto_fuel", "auto_tower"]
+    },
+    "teleop": {
+      "label": "Teleop",
+      "columns": ["teleop_points", "tele_fuel", "endgame_fuel", "fuel_passed", "total_fuel"]
+    },
+    "endgame": {
+      "label": "Tower & Roles",
+      "columns": ["endgame_points", "endgame", "auto_tower", "trench", "bump", "defending", "groundpickup"]
+    }
+  },
+  "defaultCompareCharts": ["total_points", "auto_fuel", "tele_fuel", "endgame_fuel", "fuel_passed", "endgame"],
+  "teamDetailCharts": [
+    { "key": "fuel_breakdown", "label": "Fuel Scored & Passed per Match", "type": "lines", "metrics": ["auto_fuel", "tele_fuel", "endgame_fuel", "fuel_passed"] },
+    { "key": "phase_totals", "label": "Points by Phase", "type": "lines", "metrics": ["auto_points", "teleop_points", "endgame_points"] },
+    { "key": "endgame_dist", "label": "Tower Climb Distribution", "type": "enum", "field": "endgame" }
+  ]
+}

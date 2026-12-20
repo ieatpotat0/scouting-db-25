@@ -1,0 +1,16 @@
+YOURNAME: Casey
+TEAMNUM: 4990
+MATCHNUM_TEAMNUM: 4_4990
+MATCHNUM: 4
+COLOR: Red
+AUTO_FUEL: 4
+AUTO_TOWER: false
+TELE_FUEL: 12
+ENDGAME_FUEL: 4
+FUEL_PASSED: 17
+TRENCH: true
+BUMP: true
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: None
+NOTES: Good passing during inactive hub, solid climb attempt.

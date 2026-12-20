@@ -1,0 +1,16 @@
+YOURNAME: Sam
+TEAMNUM: 6962
+MATCHNUM_TEAMNUM: 25_6962
+MATCHNUM: 25
+COLOR: Blue
+AUTO_FUEL: 9
+AUTO_TOWER: false
+TELE_FUEL: 26
+ENDGAME_FUEL: 8
+FUEL_PASSED: 22
+TRENCH: true
+BUMP: true
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: Level 2
+NOTES: Steady active shift scoring, reliable floor intake.

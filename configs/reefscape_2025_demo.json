@@ -1,0 +1,107 @@
+{
+  "seasonId": "reefscape-2025",
+  "seasonYear": 2025,
+  "seasonName": "Reefscape 2025",
+  "eventName": "FRC Competition Scouting",
+  "description": "Mapped to KEY:VALUE .txt scouting files. Edit this file (or switch to configs/biocore_2027_template.json) after 2027 BIOCORE Kickoff.",
+  "phases": [
+    { "key": "auto", "label": "Auto", "color": "#0052CC" },
+    { "key": "teleop", "label": "Teleop", "color": "#0F7B5F" },
+    { "key": "endgame", "label": "Endgame", "color": "#C26D00" }
+  ],
+  "legacyKeyAliases": {
+    "YOURNAME": "scoutername",
+    "SCOUTER": "scoutername",
+    "SCOUT": "scoutername",
+    "MATCH": "matchnum",
+    "MATCH_NUM": "matchnum",
+    "TEAM": "teamnum",
+    "TEAM_NUM": "teamnum",
+    "ALLIANCE": "color"
+  },
+  "ignoreKeys": ["MATCHNUM_TEAMNUM"],
+  "fields": [
+    { "key": "startingpos", "label": "Start Pos", "shortLabel": "Start", "type": "int", "phase": "meta", "default": 1, "points": 0, "showInTable": false },
+    { "key": "mobility", "label": "Mobility", "shortLabel": "Mob%", "type": "bool", "phase": "auto", "default": false, "points": 3, "showInTable": true },
+    { "key": "autoncoral1", "label": "Auto L1", "shortLabel": "AL1", "type": "int", "phase": "auto", "default": 0, "points": 3, "showInTable": true },
+    { "key": "autoncoral2", "label": "Auto L2", "shortLabel": "AL2", "type": "int", "phase": "auto", "default": 0, "points": 4, "showInTable": true },
+    { "key": "autoncoral3", "label": "Auto L3", "shortLabel": "AL3", "type": "int", "phase": "auto", "default": 0, "points": 6, "showInTable": true },
+    { "key": "autoncoral4", "label": "Auto L4", "shortLabel": "AL4", "type": "int", "phase": "auto", "default": 0, "points": 7, "showInTable": true },
+    { "key": "autonalgaepro", "label": "Auto Proc", "shortLabel": "AP", "type": "int", "phase": "auto", "default": 0, "points": 6, "showInTable": true },
+    { "key": "autonalgaenet", "label": "Auto Net", "shortLabel": "AN", "type": "int", "phase": "auto", "default": 0, "points": 4, "showInTable": true },
+    { "key": "telecoral1", "label": "Tele L1", "shortLabel": "TL1", "type": "int", "phase": "teleop", "default": 0, "points": 2, "showInTable": true },
+    { "key": "telecoral2", "label": "Tele L2", "shortLabel": "TL2", "type": "int", "phase": "teleop", "default": 0, "points": 3, "showInTable": true },
+    { "key": "telecoral3", "label": "Tele L3", "shortLabel": "TL3", "type": "int", "phase": "teleop", "default": 0, "points": 4, "showInTable": true },
+    { "key": "telecoral4", "label": "Tele L4", "shortLabel": "TL4", "type": "int", "phase": "teleop", "default": 0, "points": 5, "showInTable": true },
+    { "key": "telealgaepro", "label": "Tele Proc", "shortLabel": "TP", "type": "int", "phase": "teleop", "default": 0, "points": 6, "showInTable": true },
+    { "key": "telealgaenet", "label": "Tele Net", "shortLabel": "TN", "type": "int", "phase": "teleop", "default": 0, "points": 4, "showInTable": true },
+    { "key": "humanplayer", "label": "Human Player", "shortLabel": "HP", "type": "int", "phase": "teleop", "default": 0, "points": 0, "showInTable": false },
+    { "key": "defending", "label": "Defense", "shortLabel": "Def%", "type": "bool", "phase": "roles", "default": false, "points": 0, "showInTable": true },
+    { "key": "groundpickup", "label": "Ground Intake", "shortLabel": "Gnd%", "type": "bool", "phase": "roles", "default": false, "points": 0, "showInTable": true },
+    { "key": "feeder", "label": "Feeder", "shortLabel": "Feed%", "type": "bool", "phase": "roles", "default": false, "points": 0, "showInTable": true },
+    { "key": "removecoral", "label": "Clear Reef", "shortLabel": "Clr%", "type": "bool", "phase": "roles", "default": false, "points": 0, "showInTable": true },
+    {
+      "key": "endgame",
+      "label": "Climb / Endgame",
+      "shortLabel": "Climb",
+      "type": "enum",
+      "phase": "endgame",
+      "default": "None",
+      "enumValues": ["Deep", "Shallow", "Parked", "None"],
+      "noneValue": "None",
+      "pointsMap": {
+        "Deep": 12,
+        "Shallow": 6,
+        "Parked": 2,
+        "None": 0
+      },
+      "showInTable": true
+    }
+  ],
+  "computedMetrics": [
+    { "key": "auto_points", "label": "Auto Pts", "shortLabel": "Auto", "category": "Points", "op": "phase_points", "phase": "auto" },
+    { "key": "teleop_points", "label": "Teleop Pts", "shortLabel": "Tele", "category": "Points", "op": "phase_points", "phase": "teleop" },
+    { "key": "endgame_points", "label": "Endgame Pts", "shortLabel": "End", "category": "Points", "op": "phase_points", "phase": "endgame" },
+    { "key": "total_points", "label": "Total Points", "shortLabel": "Total", "category": "Points", "op": "sum_metrics", "metrics": ["auto_points", "teleop_points", "endgame_points"] },
+    { "key": "auto_coral", "label": "Auto Coral", "shortLabel": "A.Crl", "category": "Coral", "op": "sum", "fields": ["autoncoral1", "autoncoral2", "autoncoral3", "autoncoral4"] },
+    { "key": "tele_coral", "label": "Tele Coral", "shortLabel": "T.Crl", "category": "Coral", "op": "sum", "fields": ["telecoral1", "telecoral2", "telecoral3", "telecoral4"] },
+    { "key": "total_coral", "label": "Total Coral", "shortLabel": "Coral", "category": "Coral", "op": "sum", "fields": ["autoncoral1", "autoncoral2", "autoncoral3", "autoncoral4", "telecoral1", "telecoral2", "telecoral3", "telecoral4"] },
+    { "key": "coral_l1", "label": "Total L1", "shortLabel": "L1", "category": "Coral", "op": "sum", "fields": ["autoncoral1", "telecoral1"] },
+    { "key": "coral_l2", "label": "Total L2", "shortLabel": "L2", "category": "Coral", "op": "sum", "fields": ["autoncoral2", "telecoral2"] },
+    { "key": "coral_l3", "label": "Total L3", "shortLabel": "L3", "category": "Coral", "op": "sum", "fields": ["autoncoral3", "telecoral3"] },
+    { "key": "coral_l4", "label": "Total L4", "shortLabel": "L4", "category": "Coral", "op": "sum", "fields": ["autoncoral4", "telecoral4"] },
+    { "key": "net", "label": "Total Net", "shortLabel": "Net", "category": "Algae", "op": "sum", "fields": ["autonalgaenet", "telealgaenet"] },
+    { "key": "processor", "label": "Total Proc", "shortLabel": "Proc", "category": "Algae", "op": "sum", "fields": ["autonalgaepro", "telealgaepro"] },
+    { "key": "total_algae", "label": "Total Algae", "shortLabel": "Algae", "category": "Algae", "op": "sum", "fields": ["autonalgaepro", "autonalgaenet", "telealgaepro", "telealgaenet"] }
+  ],
+  "primaryMetric": "total_points",
+  "primaryEnumField": "endgame",
+  "presets": {
+    "all_numbers": {
+      "label": "All Numbers",
+      "columns": [
+        "total_points", "auto_points", "teleop_points", "endgame_points",
+        "auto_coral", "tele_coral", "coral_l4", "coral_l3", "coral_l2", "coral_l1",
+        "net", "processor", "mobility", "endgame"
+      ]
+    },
+    "auto": {
+      "label": "Auto",
+      "columns": ["auto_points", "mobility", "auto_coral", "autoncoral4", "autoncoral3", "autoncoral2", "autoncoral1", "autonalgaenet", "autonalgaepro"]
+    },
+    "teleop": {
+      "label": "Teleop",
+      "columns": ["teleop_points", "tele_coral", "telecoral4", "telecoral3", "telecoral2", "telecoral1", "telealgaenet", "telealgaepro", "humanplayer"]
+    },
+    "endgame": {
+      "label": "Endgame & Roles",
+      "columns": ["endgame_points", "endgame", "defending", "groundpickup", "feeder", "removecoral"]
+    }
+  },
+  "defaultCompareCharts": ["total_points", "auto_coral", "tele_coral", "coral_l4", "net", "endgame"],
+  "teamDetailCharts": [
+    { "key": "auto_breakdown", "label": "Auto Scoring per Match", "type": "lines", "metrics": ["autoncoral1", "autoncoral2", "autoncoral3", "autoncoral4"] },
+    { "key": "tele_breakdown", "label": "Teleop Scoring per Match", "type": "lines", "metrics": ["telecoral1", "telecoral2", "telecoral3", "telecoral4"] },
+    { "key": "endgame_dist", "label": "Climb / Endgame Distribution", "type": "enum", "field": "endgame" }
+  ]
+}

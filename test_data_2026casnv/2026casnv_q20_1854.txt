@@ -1,0 +1,16 @@
+YOURNAME: Jordan
+TEAMNUM: 1854
+MATCHNUM_TEAMNUM: 20_1854
+MATCHNUM: 20
+COLOR: Red
+AUTO_FUEL: 5
+AUTO_TOWER: false
+TELE_FUEL: 16
+ENDGAME_FUEL: 7
+FUEL_PASSED: 13
+TRENCH: false
+BUMP: true
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: None
+NOTES: Good passing during inactive hub, solid climb attempt.

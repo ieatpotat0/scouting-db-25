@@ -1,0 +1,16 @@
+YOURNAME: Taylor
+TEAMNUM: 3256
+MATCHNUM_TEAMNUM: 22_3256
+MATCHNUM: 22
+COLOR: Blue
+AUTO_FUEL: 4
+AUTO_TOWER: true
+TELE_FUEL: 45
+ENDGAME_FUEL: 21
+FUEL_PASSED: 29
+TRENCH: true
+BUMP: true
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: Level 2
+NOTES: Smooth shuttle in inactive shifts, quick active dump.

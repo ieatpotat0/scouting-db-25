@@ -1,0 +1,16 @@
+YOURNAME: Sam
+TEAMNUM: 6059
+MATCHNUM_TEAMNUM: 1_6059
+MATCHNUM: 1
+COLOR: Blue
+AUTO_FUEL: 2
+AUTO_TOWER: false
+TELE_FUEL: 11
+ENDGAME_FUEL: 3
+FUEL_PASSED: 10
+TRENCH: true
+BUMP: false
+DEFENDING: true
+GROUNDPICKUP: true
+ENDGAME: Level 1
+NOTES: Solid defender, staged near tower before endgame.

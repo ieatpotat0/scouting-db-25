@@ -1,0 +1,16 @@
+YOURNAME: Alex
+TEAMNUM: 6238
+MATCHNUM_TEAMNUM: 4_6238
+MATCHNUM: 4
+COLOR: Blue
+AUTO_FUEL: 18
+AUTO_TOWER: false
+TELE_FUEL: 39
+ENDGAME_FUEL: 20
+FUEL_PASSED: 17
+TRENCH: true
+BUMP: true
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: None
+NOTES: Steady active shift scoring, reliable floor intake.

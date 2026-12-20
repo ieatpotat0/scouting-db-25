@@ -1,0 +1,16 @@
+YOURNAME: Sam
+TEAMNUM: 1671
+MATCHNUM_TEAMNUM: 27_1671
+MATCHNUM: 27
+COLOR: Red
+AUTO_FUEL: 7
+AUTO_TOWER: false
+TELE_FUEL: 18
+ENDGAME_FUEL: 9
+FUEL_PASSED: 17
+TRENCH: false
+BUMP: false
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: Level 1
+NOTES: Fast traversal over bump, moderate fuel rate.

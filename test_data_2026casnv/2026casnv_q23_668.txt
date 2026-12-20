@@ -1,0 +1,16 @@
+YOURNAME: Alex
+TEAMNUM: 668
+MATCHNUM_TEAMNUM: 23_668
+MATCHNUM: 23
+COLOR: Blue
+AUTO_FUEL: 13
+AUTO_TOWER: false
+TELE_FUEL: 42
+ENDGAME_FUEL: 15
+FUEL_PASSED: 28
+TRENCH: true
+BUMP: true
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: None
+NOTES: Steady active shift scoring, reliable floor intake.

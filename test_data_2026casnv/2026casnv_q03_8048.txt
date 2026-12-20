@@ -1,0 +1,16 @@
+YOURNAME: Jordan
+TEAMNUM: 8048
+MATCHNUM_TEAMNUM: 3_8048
+MATCHNUM: 3
+COLOR: Red
+AUTO_FUEL: 9
+AUTO_TOWER: false
+TELE_FUEL: 23
+ENDGAME_FUEL: 11
+FUEL_PASSED: 27
+TRENCH: true
+BUMP: true
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: Level 1
+NOTES: Fast traversal over bump, moderate fuel rate.

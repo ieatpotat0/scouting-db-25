@@ -1,0 +1,16 @@
+YOURNAME: Taylor
+TEAMNUM: 668
+MATCHNUM_TEAMNUM: 27_668
+MATCHNUM: 27
+COLOR: Blue
+AUTO_FUEL: 21
+AUTO_TOWER: false
+TELE_FUEL: 52
+ENDGAME_FUEL: 20
+FUEL_PASSED: 21
+TRENCH: true
+BUMP: true
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: Level 1
+NOTES: Fast traversal over bump, moderate fuel rate.

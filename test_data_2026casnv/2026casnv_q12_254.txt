@@ -1,0 +1,16 @@
+YOURNAME: Morgan
+TEAMNUM: 254
+MATCHNUM_TEAMNUM: 12_254
+MATCHNUM: 12
+COLOR: Red
+AUTO_FUEL: 69
+AUTO_TOWER: false
+TELE_FUEL: 182
+ENDGAME_FUEL: 62
+FUEL_PASSED: 11
+TRENCH: true
+BUMP: true
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: Level 3
+NOTES: Accurate high-volume shooter from trench side.

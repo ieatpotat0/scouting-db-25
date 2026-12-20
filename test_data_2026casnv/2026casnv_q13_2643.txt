@@ -1,0 +1,16 @@
+YOURNAME: Morgan
+TEAMNUM: 2643
+MATCHNUM_TEAMNUM: 13_2643
+MATCHNUM: 13
+COLOR: Blue
+AUTO_FUEL: 3
+AUTO_TOWER: false
+TELE_FUEL: 5
+ENDGAME_FUEL: 3
+FUEL_PASSED: 6
+TRENCH: false
+BUMP: false
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: None
+NOTES: Steady active shift scoring, reliable floor intake.

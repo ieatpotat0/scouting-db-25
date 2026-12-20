@@ -1,0 +1,16 @@
+YOURNAME: Casey
+TEAMNUM: 6814
+MATCHNUM_TEAMNUM: 7_6814
+MATCHNUM: 7
+COLOR: Red
+AUTO_FUEL: 1
+AUTO_TOWER: false
+TELE_FUEL: 3
+ENDGAME_FUEL: 1
+FUEL_PASSED: 19
+TRENCH: true
+BUMP: true
+DEFENDING: true
+GROUNDPICKUP: true
+ENDGAME: Level 1
+NOTES: Disrupted neutral zone intake lanes, passed fuel back.

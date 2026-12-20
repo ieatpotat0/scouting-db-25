@@ -1,0 +1,16 @@
+YOURNAME: Alex
+TEAMNUM: 581
+MATCHNUM_TEAMNUM: 18_581
+MATCHNUM: 18
+COLOR: Red
+AUTO_FUEL: 15
+AUTO_TOWER: false
+TELE_FUEL: 46
+ENDGAME_FUEL: 13
+FUEL_PASSED: 26
+TRENCH: true
+BUMP: true
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: None
+NOTES: Strong auto fuel burst, steady active shift output.

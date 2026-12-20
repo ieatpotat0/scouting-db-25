@@ -1,0 +1,16 @@
+YOURNAME: Casey
+TEAMNUM: 9470
+MATCHNUM_TEAMNUM: 21_9470
+MATCHNUM: 21
+COLOR: Blue
+AUTO_FUEL: 15
+AUTO_TOWER: false
+TELE_FUEL: 40
+ENDGAME_FUEL: 17
+FUEL_PASSED: 15
+TRENCH: true
+BUMP: true
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: Level 3
+NOTES: Smooth shuttle in inactive shifts, quick active dump.

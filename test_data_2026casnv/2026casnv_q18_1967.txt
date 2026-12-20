@@ -1,0 +1,16 @@
+YOURNAME: Taylor
+TEAMNUM: 1967
+MATCHNUM_TEAMNUM: 18_1967
+MATCHNUM: 18
+COLOR: Blue
+AUTO_FUEL: 4
+AUTO_TOWER: false
+TELE_FUEL: 9
+ENDGAME_FUEL: 5
+FUEL_PASSED: 7
+TRENCH: true
+BUMP: false
+DEFENDING: true
+GROUNDPICKUP: true
+ENDGAME: None
+NOTES: Disrupted neutral zone intake lanes, passed fuel back.

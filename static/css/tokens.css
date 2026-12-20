@@ -1,0 +1,256 @@
+/* Self-hosted fonts for 100% offline competition venue reliability */
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/static/vendor/fonts/ibm-plex-sans-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/static/vendor/fonts/ibm-plex-sans-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/static/vendor/fonts/ibm-plex-sans-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/static/vendor/fonts/ibm-plex-sans-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/static/vendor/fonts/ibm-plex-mono-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/static/vendor/fonts/ibm-plex-mono-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/static/vendor/fonts/ibm-plex-mono-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Light default: crisp warm pit-sheet contrast for bright venue projectors */
+:root {
+  --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --base-size: 13px;
+  --row-py: 7px;
+  --row-px: 8px;
+  --header-h: 48px;
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+
+  --bg-canvas: #F3F2EE;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #EAE8E0;
+  --bg-hover: #F6F5F0;
+  --bg-selected: #E8F0FC;
+  --bg-backdrop: rgba(17, 19, 21, 0.45);
+
+  --border: #CFCBC0;
+  --border-subtle: #E3E0D7;
+  --border-strong: #9E9A8F;
+
+  --ink: #141413;
+  --ink-secondary: #43413B;
+  --ink-muted: #66635B;
+
+  --accent: #0052CC;
+  --accent-hover: #0041A3;
+  --accent-soft: #E8F0FC;
+
+  --red: #C42B1C;
+  --red-soft: #FDECEB;
+  --blue: #0B57D0;
+  --blue-soft: #E8F1FD;
+  --green: #0F7B5F;
+  --green-soft: #DFF2EA;
+  --amber: #B26200;
+  --amber-soft: #FDF1DE;
+  --danger: #B42318;
+  --danger-soft: #FEE4E2;
+
+  /* 5-band heat scale for numerical scanning on projectors */
+  --pct-0-bg: #F9D8D5;
+  --pct-0-fg: #7A1C16;
+  --pct-1-bg: #FBECE7;
+  --pct-1-fg: #7A2E14;
+  --pct-2-bg: #F4F3EE;
+  --pct-2-fg: #2D2B26;
+  --pct-3-bg: #D8EFE4;
+  --pct-3-fg: #0B4F32;
+  --pct-4-bg: #0F7B5F;
+  --pct-4-fg: #FFFFFF;
+
+  --chart-grid: #DFDCD2;
+  --chart-axis: #43413B;
+  --chart-ref: #66635B;
+  --chart-surface: #FFFFFF;
+  --chart-series-1: #0052CC;
+  --chart-series-2: #D9381E;
+  --chart-series-3: #0F7B5F;
+  --chart-series-4: #C26D00;
+  --chart-series-5: #2D3748;
+  --chart-series-6: #9F2B68;
+
+  --shadow-md: 0 10px 28px rgba(20, 20, 19, 0.16);
+}
+
+/* High-contrast Dark theme for dim auditoriums / night strategy rooms */
+[data-theme="dark"] {
+  --bg-canvas: #111315;
+  --bg-surface: #181B1F;
+  --bg-subtle: #22262C;
+  --bg-hover: #1E2228;
+  --bg-selected: #162844;
+  --bg-backdrop: rgba(0, 0, 0, 0.65);
+
+  --border: #333942;
+  --border-subtle: #252A32;
+  --border-strong: #565F6D;
+
+  --ink: #F2F4F7;
+  --ink-secondary: #C6CCD4;
+  --ink-muted: #939CA8;
+
+  --accent: #4C9AFF;
+  --accent-hover: #74B0FF;
+  --accent-soft: #182C4A;
+
+  --red: #F05D4E;
+  --red-soft: #3D1C1A;
+  --blue: #5299FF;
+  --blue-soft: #162947;
+  --green: #2EB88A;
+  --green-soft: #123328;
+  --amber: #F0A020;
+  --amber-soft: #3B280B;
+  --danger: #F05D4E;
+  --danger-soft: #3D1C1A;
+
+  --pct-0-bg: #4A1F1D;
+  --pct-0-fg: #FFC7C2;
+  --pct-1-bg: #3D281B;
+  --pct-1-fg: #FCD5B5;
+  --pct-2-bg: #232830;
+  --pct-2-fg: #D3D8DF;
+  --pct-3-bg: #163E30;
+  --pct-3-fg: #A3ECD1;
+  --pct-4-bg: #229A73;
+  --pct-4-fg: #FFFFFF;
+
+  --chart-grid: #2C323B;
+  --chart-axis: #C6CCD4;
+  --chart-ref: #8B95A3;
+  --chart-surface: #181B1F;
+  --chart-series-1: #4C9AFF;
+  --chart-series-2: #F05D4E;
+  --chart-series-3: #2EB88A;
+  --chart-series-4: #F0A020;
+  --chart-series-5: #CBD5E1;
+  --chart-series-6: #E56AA3;
+
+  --shadow-md: 0 12px 36px rgba(0, 0, 0, 0.55);
+}
+
+/* Motion & interaction tokens */
+:root {
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --t-fast: 120ms;
+  --t-med: 180ms;
+  --btn-primary-fg: #FFFFFF;
+  --my-team-bg: rgba(178, 98, 0, 0.075);
+  --my-team-border: #C26D00;
+}
+
+[data-theme="dark"] {
+  --my-team-bg: rgba(240, 160, 32, 0.11);
+  --my-team-border: #F0A020;
+}
+
+/* Curated projector-tested accent palettes (scoped to html to avoid data-accent button collisions) */
+html[data-accent="crimson"] {
+  --accent: #B81D24;
+  --accent-hover: #96151B;
+  --accent-soft: #FDECEC;
+}
+html[data-theme="dark"][data-accent="crimson"] {
+  --accent: #F25C66;
+  --accent-hover: #FF7A83;
+  --accent-soft: #3D1A1D;
+  --btn-primary-fg: #141413;
+}
+
+html[data-accent="gold"] {
+  --accent: #9E5A00;
+  --accent-hover: #7D4600;
+  --accent-soft: #FDF3DF;
+}
+html[data-theme="dark"][data-accent="gold"] {
+  --accent: #F5A623;
+  --accent-hover: #FFB946;
+  --accent-soft: #3B290B;
+  --btn-primary-fg: #141413;
+}
+
+html[data-accent="emerald"] {
+  --accent: #0F7B5F;
+  --accent-hover: #0B614B;
+  --accent-soft: #DFF2EA;
+}
+html[data-theme="dark"][data-accent="emerald"] {
+  --accent: #2EB88A;
+  --accent-hover: #4CD1A5;
+  --accent-soft: #123328;
+  --btn-primary-fg: #0D1412;
+}
+
+html[data-accent="graphite"] {
+  --accent: #2D3748;
+  --accent-hover: #1A202C;
+  --accent-soft: #E9EDF2;
+}
+html[data-theme="dark"][data-accent="graphite"] {
+  --accent: #CBD5E1;
+  --accent-hover: #E2E8F0;
+  --accent-soft: #262E3A;
+  --btn-primary-fg: #111315;
+}
+
+/* Compact Density Mode */
+[data-density="compact"] {
+  --base-size: 12px;
+  --row-py: 4.5px;
+  --row-px: 6px;
+  --header-h: 44px;
+}
+
+/* Projector Big-Text Mode (P) */
+[data-projector="on"] {
+  --base-size: 15.5px;
+  --row-py: 9px;
+  --row-px: 10px;
+  --header-h: 54px;
+}
+

@@ -1,0 +1,16 @@
+YOURNAME: Taylor
+TEAMNUM: 1854
+MATCHNUM_TEAMNUM: 11_1854
+MATCHNUM: 11
+COLOR: Blue
+AUTO_FUEL: 3
+AUTO_TOWER: false
+TELE_FUEL: 7
+ENDGAME_FUEL: 3
+FUEL_PASSED: 4
+TRENCH: false
+BUMP: true
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: Level 1
+NOTES: Fast traversal over bump, moderate fuel rate.

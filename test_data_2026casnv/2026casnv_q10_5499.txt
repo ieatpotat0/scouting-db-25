@@ -1,0 +1,16 @@
+YOURNAME: Morgan
+TEAMNUM: 5499
+MATCHNUM_TEAMNUM: 10_5499
+MATCHNUM: 10
+COLOR: Red
+AUTO_FUEL: 1
+AUTO_TOWER: false
+TELE_FUEL: 4
+ENDGAME_FUEL: 1
+FUEL_PASSED: 18
+TRENCH: false
+BUMP: false
+DEFENDING: false
+GROUNDPICKUP: true
+ENDGAME: Level 1
+NOTES: Fast traversal over bump, moderate fuel rate.

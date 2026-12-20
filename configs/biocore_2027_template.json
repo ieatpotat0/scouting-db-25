@@ -1,0 +1,88 @@
+{
+  "seasonId": "biocore-2027-template",
+  "seasonYear": 2027,
+  "seasonName": "BIOCORE 2027 (Template)",
+  "eventName": "2027 Season — Update After Kickoff",
+  "description": "Generic year-agnostic starter schema for FRC 2027 BIOCORE (revealing Jan 9, 2027). Edit field keys, labels, and point values once rules drop — zero code changes required.",
+  "phases": [
+    { "key": "auto", "label": "Auto", "color": "#0052CC" },
+    { "key": "teleop", "label": "Teleop", "color": "#0F7B5F" },
+    { "key": "endgame", "label": "Endgame", "color": "#C26D00" }
+  ],
+  "legacyKeyAliases": {
+    "YOURNAME": "scoutername",
+    "SCOUTER": "scoutername",
+    "MATCH": "matchnum",
+    "TEAM": "teamnum",
+    "ALLIANCE": "color"
+  },
+  "ignoreKeys": ["MATCHNUM_TEAMNUM"],
+  "fields": [
+    { "key": "startingpos", "label": "Start Pos", "shortLabel": "Start", "type": "int", "phase": "meta", "default": 1, "points": 0, "showInTable": false },
+    { "key": "auto_leave", "label": "Auto Leave", "shortLabel": "Leave%", "type": "bool", "phase": "auto", "default": false, "points": 3, "showInTable": true },
+    { "key": "auto_primary", "label": "Auto Primary", "shortLabel": "A.Pri", "type": "int", "phase": "auto", "default": 0, "points": 5, "showInTable": true },
+    { "key": "auto_secondary", "label": "Auto Secondary", "shortLabel": "A.Sec", "type": "int", "phase": "auto", "default": 0, "points": 3, "showInTable": true },
+    { "key": "tele_primary", "label": "Tele Primary", "shortLabel": "T.Pri", "type": "int", "phase": "teleop", "default": 0, "points": 3, "showInTable": true },
+    { "key": "tele_secondary", "label": "Tele Secondary", "shortLabel": "T.Sec", "type": "int", "phase": "teleop", "default": 0, "points": 2, "showInTable": true },
+    { "key": "tele_bonus", "label": "Tele Bonus", "shortLabel": "Bonus", "type": "int", "phase": "teleop", "default": 0, "points": 4, "showInTable": true },
+    { "key": "defending", "label": "Defense", "shortLabel": "Def%", "type": "bool", "phase": "roles", "default": false, "points": 0, "showInTable": true },
+    { "key": "groundpickup", "label": "Floor Intake", "shortLabel": "Floor%", "type": "bool", "phase": "roles", "default": false, "points": 0, "showInTable": true },
+    { "key": "feeder", "label": "Station / Feeder", "shortLabel": "Feed%", "type": "bool", "phase": "roles", "default": false, "points": 0, "showInTable": true },
+    {
+      "key": "endgame",
+      "label": "Endgame Status",
+      "shortLabel": "Endgame",
+      "type": "enum",
+      "phase": "endgame",
+      "default": "None",
+      "enumValues": ["Tier 3", "Tier 2", "Tier 1", "None"],
+      "noneValue": "None",
+      "pointsMap": {
+        "Tier 3": 12,
+        "Tier 2": 6,
+        "Tier 1": 2,
+        "None": 0
+      },
+      "showInTable": true
+    }
+  ],
+  "computedMetrics": [
+    { "key": "auto_points", "label": "Auto Pts", "shortLabel": "Auto", "category": "Points", "op": "phase_points", "phase": "auto" },
+    { "key": "teleop_points", "label": "Teleop Pts", "shortLabel": "Tele", "category": "Points", "op": "phase_points", "phase": "teleop" },
+    { "key": "endgame_points", "label": "Endgame Pts", "shortLabel": "End", "category": "Points", "op": "phase_points", "phase": "endgame" },
+    { "key": "total_points", "label": "Total Points", "shortLabel": "Total", "category": "Points", "op": "sum_metrics", "metrics": ["auto_points", "teleop_points", "endgame_points"] },
+    { "key": "total_primary", "label": "Total Primary", "shortLabel": "Pri", "category": "Game Pieces", "op": "sum", "fields": ["auto_primary", "tele_primary"] },
+    { "key": "total_secondary", "label": "Total Secondary", "shortLabel": "Sec", "category": "Game Pieces", "op": "sum", "fields": ["auto_secondary", "tele_secondary"] }
+  ],
+  "primaryMetric": "total_points",
+  "primaryEnumField": "endgame",
+  "presets": {
+    "all_numbers": {
+      "label": "All Numbers",
+      "columns": [
+        "total_points", "auto_points", "teleop_points", "endgame_points",
+        "auto_primary", "tele_primary", "total_primary", "auto_secondary", "tele_secondary",
+        "tele_bonus", "auto_leave", "endgame"
+      ]
+    },
+    "auto": {
+      "label": "Auto",
+      "columns": ["auto_points", "auto_leave", "auto_primary", "auto_secondary"]
+    },
+    "teleop": {
+      "label": "Teleop",
+      "columns": ["teleop_points", "tele_primary", "tele_secondary", "tele_bonus"]
+    },
+    "endgame": {
+      "label": "Endgame & Roles",
+      "columns": ["endgame_points", "endgame", "defending", "groundpickup", "feeder"]
+    }
+  },
+  "defaultCompareCharts": ["total_points", "auto_points", "teleop_points", "total_primary", "total_secondary", "endgame"],
+  "teamDetailCharts": [
+    { "key": "auto_breakdown", "label": "Auto Scoring per Match", "type": "lines", "metrics": ["auto_primary", "auto_secondary"] },
+    { "key": "tele_breakdown", "label": "Teleop Scoring per Match", "type": "lines", "metrics": ["tele_primary", "tele_secondary", "tele_bonus"] },
+    { "key": "phase_totals", "label": "Points by Phase", "type": "lines", "metrics": ["auto_points", "teleop_points", "endgame_points"] },
+    { "key": "endgame_dist", "label": "Endgame Distribution", "type": "enum", "field": "endgame" }
+  ]
+}

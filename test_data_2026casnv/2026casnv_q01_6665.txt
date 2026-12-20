@@ -1,0 +1,16 @@
+YOURNAME: Alex
+TEAMNUM: 6665
+MATCHNUM_TEAMNUM: 1_6665
+MATCHNUM: 1
+COLOR: Red
+AUTO_FUEL: 1
+AUTO_TOWER: false
+TELE_FUEL: 2
+ENDGAME_FUEL: 0
+FUEL_PASSED: 11
+TRENCH: true
+BUMP: false
+DEFENDING: true
+GROUNDPICKUP: true
+ENDGAME: None
+NOTES: Disrupted neutral zone intake lanes, passed fuel back.

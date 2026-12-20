@@ -1,0 +1,16 @@
+YOURNAME: Sam
+TEAMNUM: 6418
+MATCHNUM_TEAMNUM: 13_6418
+MATCHNUM: 13
+COLOR: Red
+AUTO_FUEL: 6
+AUTO_TOWER: false
+TELE_FUEL: 18
+ENDGAME_FUEL: 5
+FUEL_PASSED: 17
+TRENCH: true
+BUMP: true
+DEFENDING: true
+GROUNDPICKUP: true
+ENDGAME: Level 1
+NOTES: Disrupted neutral zone intake lanes, passed fuel back.
