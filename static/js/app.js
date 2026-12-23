@@ -1,4 +1,4 @@
-import { apiFetch, esc, fmtNum, openConfirmModal, pctBandClass, showToast } from "./api.js";
+import { apiFetch, esc, fmtNum, openConfirmModal, pctBandClass, pctBandLabel, showToast } from "./api.js";
 import {
   POINT_STYLES,
   destroyChartsByPrefix,
@@ -51,7 +51,7 @@ const state = {
   hasTbaKey: false,
 
   // Display preferences
-  theme: localStorage.getItem("sc_theme") || "light",
+  theme: localStorage.getItem("sc_theme") || "dark",
   accent: localStorage.getItem("sc_accent") || "blue",
   density: localStorage.getItem("sc_density") || (localStorage.getItem("sc_projector") === "on" ? "projector" : "normal"),
   pickDockOpen: localStorage.getItem("sc_pick_open") === "1",
@@ -65,7 +65,7 @@ const state = {
 
   // Dashboard state
   activeTeam: null,
-  preset: "all_numbers",
+  preset: "overview",
   statMode: "mean",
   dashScope: "scouted",
   heat: true,
@@ -185,9 +185,227 @@ function computeCustomFitMap(rows) {
   return out;
 }
 
+// Plain-English definitions for column headers across any season schema
+function metricDefinition(meta, perMatch = false) {
+  if (!meta) return "";
+  const key = meta.key;
+  if (perMatch) {
+    const singleKnown = {
+      auto_fuel: "Fuel scored during autonomous in this match.",
+      tele_fuel: "Fuel scored during active teleop shifts in this match.",
+      endgame_fuel: "Fuel scored during the endgame window in this match.",
+      fuel_passed: "Fuel passed/fed to alliance partners in this match.",
+      auto_tower: "Whether the robot completed an autonomous Tower Level 1 climb in this match.",
+      trench: "Whether the robot drove under the trench in this match.",
+      bump: "Whether the robot traversed over the field bump in this match.",
+      defending: "Whether the robot played active defense in this match.",
+      groundpickup: "Whether the robot picked up game pieces from the floor in this match.",
+      endgame: "Tower climb level achieved in this match.",
+    };
+    if (singleKnown[key]) return singleKnown[key];
+    if (meta.kind === "bool") return `Whether ${meta.label} was recorded in this match.`;
+    if (meta.kind === "enum") return `${meta.label} level achieved in this match.`;
+    return `${meta.label} recorded in this match.`;
+  }
+  const known = {
+    total_points: "Total scouted points per match (Auto + Teleop + Endgame).",
+    auto_points: "Points scored during the autonomous period.",
+    teleop_points: "Points scored during driver-controlled teleop.",
+    endgame_points: "Points earned from endgame climbs / tower scoring.",
+    total_fuel: "Total fuel scored across Auto, Teleop, and Endgame.",
+    auto_fuel: "Fuel scored during autonomous.",
+    tele_fuel: "Fuel scored during active teleop shifts.",
+    endgame_fuel: "Fuel scored during the endgame window.",
+    fuel_passed: "Fuel passed/fed to alliance partners rather than scored directly.",
+    auto_tower: "Percentage of matches completing an autonomous Tower Level 1 climb.",
+    trench: "Percentage of matches driving cleanly under the trench.",
+    bump: "Percentage of matches traversing over the field bump.",
+    defending: "Percentage of matches playing active defense.",
+    groundpickup: "Percentage of matches picking up game pieces from the floor.",
+    endgame: "Climb success rate and most common climb level achieved.",
+  };
+  if (known[key]) return known[key];
+  if (meta.kind === "bool") return `Percentage of scouted matches where ${meta.label} was recorded.`;
+  if (meta.kind === "enum") return `Success rate and most common ${meta.label} result.`;
+  if (meta.points) return `${meta.label} (${meta.points} pts each) per match.`;
+  return `${meta.label} per scouted match.`;
+}
+
+// Compute 0..100 mid-rank percentiles dynamically across the current event's teams
+function computeEventPercentiles(items, getId, getVal) {
+  const entries = [];
+  items.forEach((item) => {
+    const v = getVal(item);
+    if (v !== null && v !== undefined && Number.isFinite(Number(v))) {
+      entries.push([getId(item), Number(v)]);
+    }
+  });
+  const out = new Map();
+  const n = entries.length;
+  if (n === 0) return out;
+  if (n === 1) {
+    out.set(entries[0][0], 100);
+    return out;
+  }
+  const vals = entries.map((e) => e[1]);
+  entries.forEach(([id, v]) => {
+    let below = 0;
+    let equal = 0;
+    for (let i = 0; i < n; i++) {
+      if (vals[i] < v) below++;
+      else if (vals[i] === v) equal++;
+    }
+    const pct = Math.round(((below + 0.5 * (equal - 1)) / (n - 1)) * 100);
+    out.set(id, pct);
+  });
+  return out;
+}
+
+function shouldShadeColumn(colKey, meta, presetKey) {
+  if (!state.heat || !meta) return false;
+  if (colKey === state.config?.primaryMetric) return true;
+  if (meta.category === "Points") return true;
+  if (presetKey !== "overview" && presetKey !== "all_numbers" && meta.kind === "bool") return true;
+  return false;
+}
+
+function matchYoutubeHref(matchKey, videoKey) {
+  if (videoKey) return `https://www.youtube.com/watch?v=${encodeURIComponent(videoKey)}`;
+  return `/api/event/match/${encodeURIComponent(matchKey)}/youtube`;
+}
+
+// Floating instant hover tooltip for column headers, controls, and percentile cells
+let activeTipTarget = null;
+
+function positionTooltip(target) {
+  const tip = document.getElementById("col-tooltip");
+  if (!tip || !target) return;
+  const r = target.getBoundingClientRect();
+  const tw = tip.offsetWidth || 240;
+  const th = tip.offsetHeight || 64;
+  let left = r.left + r.width / 2 - tw / 2;
+  left = Math.max(10, Math.min(window.innerWidth - tw - 10, left));
+  let top = r.bottom + 8;
+  if (top + th > window.innerHeight - 10) {
+    top = Math.max(10, r.top - th - 8);
+  }
+  tip.style.left = `${Math.round(left)}px`;
+  tip.style.top = `${Math.round(top)}px`;
+}
+
+function showTooltipFor(target) {
+  const tip = document.getElementById("col-tooltip");
+  if (!tip || !target) return;
+  const title = target.dataset.tipTitle || "";
+  const desc = target.dataset.tipDesc || "";
+  const showScale = target.dataset.tipScale === "1";
+  if (!title && !desc) return;
+  activeTipTarget = target;
+  const scaleHtml = showScale
+    ? `<div class="col-tooltip-scale">
+        <span class="tip-dot hi">Top 30%</span>
+        <span class="tip-dot md">Mid 40%</span>
+        <span class="tip-dot lo">Bottom 30%</span>
+      </div>`
+    : "";
+  tip.innerHTML = `${title ? `<div class="col-tooltip-title">${esc(title)}</div>` : ""}${desc ? `<div class="col-tooltip-desc">${esc(desc)}</div>` : ""}${scaleHtml}`;
+  tip.classList.add("visible");
+  tip.setAttribute("aria-hidden", "false");
+  positionTooltip(target);
+}
+
+function hideTooltip() {
+  activeTipTarget = null;
+  const tip = document.getElementById("col-tooltip");
+  if (!tip) return;
+  tip.classList.remove("visible");
+  tip.setAttribute("aria-hidden", "true");
+}
+
+function initTooltips() {
+  document.addEventListener("pointerover", (e) => {
+    const t = e.target.closest?.("[data-tip-title], [data-tip-desc]");
+    if (t && t !== activeTipTarget) showTooltipFor(t);
+  });
+  document.addEventListener("pointerout", (e) => {
+    if (!activeTipTarget) return;
+    const rel = e.relatedTarget;
+    if (!rel || !activeTipTarget.contains(rel)) {
+      const next = rel?.closest?.("[data-tip-title], [data-tip-desc]");
+      if (next) showTooltipFor(next);
+      else hideTooltip();
+    }
+  });
+  document.addEventListener("focusin", (e) => {
+    const t = e.target.closest?.("[data-tip-title], [data-tip-desc]");
+    if (t) showTooltipFor(t);
+  });
+  document.addEventListener("focusout", () => hideTooltip());
+  window.addEventListener("scroll", hideTooltip, true);
+}
+
+// Right-click row context menu (hidden until invoked)
+function closeRowContextMenu() {
+  const menu = document.getElementById("row-context-menu");
+  if (!menu) return;
+  menu.classList.remove("open");
+  menu.setAttribute("aria-hidden", "true");
+  menu.innerHTML = "";
+}
+
+function openRowContextMenu(event, heading, items) {
+  event.preventDefault();
+  hideTooltip();
+  const menu = document.getElementById("row-context-menu");
+  if (!menu) return;
+  let html = heading ? `<div class="context-menu-head">${esc(heading)}</div>` : "";
+  items.forEach((it, idx) => {
+    if (it.sep) {
+      html += `<div class="context-menu-sep"></div>`;
+    } else if (it.href) {
+      html += `<a class="context-menu-item" href="${esc(it.href)}" target="_blank" rel="noopener noreferrer" data-ctx-idx="${idx}">${esc(it.label)}</a>`;
+    } else {
+      html += `<button type="button" class="context-menu-item${it.danger ? " danger" : ""}" data-ctx-idx="${idx}">${esc(it.label)}</button>`;
+    }
+  });
+  menu.innerHTML = html;
+  menu.classList.add("open");
+  menu.setAttribute("aria-hidden", "false");
+
+  const mw = menu.offsetWidth || 200;
+  const mh = menu.offsetHeight || 140;
+  const left = Math.max(8, Math.min(window.innerWidth - mw - 8, event.clientX));
+  const top = Math.max(8, Math.min(window.innerHeight - mh - 8, event.clientY));
+  menu.style.left = `${Math.round(left)}px`;
+  menu.style.top = `${Math.round(top)}px`;
+
+  menu.querySelectorAll("[data-ctx-idx]").forEach((node) => {
+    const spec = items[Number(node.dataset.ctxIdx)];
+    node.onclick = () => {
+      closeRowContextMenu();
+      if (spec?.action) spec.action();
+    };
+  });
+}
+
+async function toggleTeamStrike(teamnum) {
+  const active = activePickList();
+  if (!active) return;
+  const existingIdx = (active.items || []).findIndex((it) => Number(it.teamnum) === Number(teamnum));
+  if (existingIdx >= 0) {
+    const copy = active.items.map((it, idx) => (idx === existingIdx ? { ...it, picked: !it.picked } : it));
+    await savePickItems(active, copy);
+    showToast(copy[existingIdx].picked ? `Struck Team ${teamnum}` : `Restored Team ${teamnum}`);
+  } else {
+    await savePickItems(active, [...(active.items || []), { teamnum: Number(teamnum), picked: true, note: "" }]);
+    showToast(`Added & struck Team ${teamnum}`);
+  }
+}
+
 // Initialize app
 document.addEventListener("DOMContentLoaded", async () => {
   applyDisplayPrefs();
+  initTooltips();
   bindEvents();
   bindShortcuts();
   await bootstrap();
@@ -346,6 +564,9 @@ function renderHeader() {
 
 function switchView(view) {
   closePointPopover();
+  hideTooltip();
+  closeRowContextMenu();
+  window.scrollTo(0, 0);
   state.view = view;
   document.querySelectorAll(".nav-tab").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
   document.querySelectorAll(".view-section").forEach((s) => s.classList.toggle("active", s.id === `view-${view}`));
@@ -508,35 +729,60 @@ function renderDashboardTableView() {
 
   const colKeys = presets[state.preset]?.columns || [state.config.primaryMetric];
   const primaryKey = state.config.primaryMetric;
-  const showCeilingFloor = colKeys.includes(primaryKey) && state.statMode !== "max" && state.statMode !== "min";
+  const isDetailedPreset = state.preset === "all_numbers";
+  const showCeilingFloor = isDetailedPreset && colKeys.includes(primaryKey) && state.statMode !== "max" && state.statMode !== "min";
   const arrow = (k) => (state.sortKey === k ? (state.sortDir === "desc" ? " ↓" : " ↑") : "");
-  const thCls = (k, extra = "") => `sortable${state.sortKey === k ? " sorted" : ""}${extra ? ` ${extra}` : ""}`;
+  const thCls = (k, extra = "") => `sortable has-tip${state.sortKey === k ? " sorted" : ""}${extra ? ` ${extra}` : ""}`;
+
+  // Dynamic event-relative percentiles for the active stat mode across all scouted teams in this competition
+  const scoutedPool = rows.filter((r) => r.hasScouted);
+  const dynamicPctMaps = new Map();
+  colKeys.forEach((ck) => {
+    const meta = catalogByKey(ck);
+    if (!meta || !shouldShadeColumn(ck, meta, state.preset)) return;
+    if (meta.kind === "numeric") {
+      dynamicPctMaps.set(
+        ck,
+        computeEventPercentiles(scoutedPool, (r) => r.teamnum, (r) => r.stats?.[ck]?.[state.statMode] ?? r.stats?.[ck]?.mean),
+      );
+    } else if (meta.kind === "bool") {
+      dynamicPctMaps.set(
+        ck,
+        computeEventPercentiles(scoutedPool, (r) => r.teamnum, (r) => r.rates?.[ck]?.percent),
+      );
+    }
+  });
 
   const table = document.getElementById("dashboard-table");
   let head = `<tr>
     <th class="sticky-rank">#</th>
-    <th class="${thCls("teamnum", "sticky-team left")}" data-sort="teamnum">Team${arrow("teamnum")}</th>`;
+    <th class="${thCls("teamnum", "sticky-team left")}" data-sort="teamnum" data-tip-title="Team Number" data-tip-desc="Click a team to open full match charts, video, and pit notes. Right-click any row for quick actions.">Team${arrow("teamnum")}</th>`;
   if (showApi) {
-    head += `<th class="${thCls("__rank")}" data-sort="__rank" title="Official rank">Rk${arrow("__rank")}</th>
-      <th title="Official W-L-T record">W-L</th>
-      <th class="${thCls("__opr")}" data-sort="__opr" title="Official ${ratingLabel}">${ratingLabel}${arrow("__opr")}</th>
-      <th class="${thCls("__ccwm")}" data-sort="__ccwm" title="CCWM = OPR - DPR">CCWM${arrow("__ccwm")}</th>`;
+    head += `<th class="${thCls("__rank")}" data-sort="__rank" data-tip-title="Official Event Rank" data-tip-desc="Qualification ranking from The Blue Alliance. Click to sort.">Rank${arrow("__rank")}</th>`;
+    if (isDetailedPreset) {
+      head += `<th class="has-tip" data-tip-title="Win-Loss Record" data-tip-desc="Official qualification win-loss-tie record from The Blue Alliance.">W-L</th>`;
+    }
+    head += `<th class="${thCls("__opr")}" data-sort="__opr" data-tip-title="${ratingLabel === "EPA" ? "EPA — Expected Points Added" : "OPR — Offensive Power Rating"}" data-tip-desc="${ratingLabel === "EPA" ? "Statbotics estimated points this robot adds per match." : "Estimated average points this robot contributes per match from official alliance scores."} Click to sort.">${ratingLabel}${arrow("__opr")}</th>`;
+    if (isDetailedPreset) {
+      head += `<th class="${thCls("__ccwm")}" data-sort="__ccwm" data-tip-title="CCWM — Winning Margin" data-tip-desc="OPR minus DPR: net points this robot adds to its alliance's margin of victory. Click to sort.">CCWM${arrow("__ccwm")}</th>`;
+    }
   }
   if (state.showCustomFit) {
-    head += `<th class="${thCls("__fit")}" data-sort="__fit" title="Weighted Pick Fit (0-100)">Fit${arrow("__fit")}</th>`;
+    head += `<th class="${thCls("__fit")}" data-sort="__fit" data-tip-title="Custom Pick Fit (0–100)" data-tip-desc="Weighted score from your Settings sliders (Auto, Teleop, Endgame, OPR). Click to sort.">Fit${arrow("__fit")}</th>`;
   }
-  head += `<th class="${thCls("matches")}" data-sort="matches" title="Scouted matches">n${arrow("matches")}</th>`;
+  head += `<th class="${thCls("matches")}" data-sort="matches" data-tip-title="Scouted Matches" data-tip-desc="Number of scouted match reports included in this team's averages. Click to sort.">M${arrow("matches")}</th>`;
 
   colKeys.forEach((ck) => {
     const meta = catalogByKey(ck);
     if (!meta) return;
-    head += `<th class="${thCls(ck)}" data-sort="${esc(ck)}" title="${esc(meta.label)}">${esc(meta.shortLabel || meta.label)}${arrow(ck)}</th>`;
+    const shaded = shouldShadeColumn(ck, meta, state.preset);
+    head += `<th class="${thCls(ck)}" data-sort="${esc(ck)}" data-tip-title="${esc(meta.label)}" data-tip-desc="${esc(metricDefinition(meta))} Click to sort."${shaded ? ` data-tip-scale="1"` : ""}>${esc(meta.shortLabel || meta.label)}${arrow(ck)}</th>`;
     if (ck === primaryKey && showCeilingFloor) {
-      head += `<th class="${thCls("__max")}" data-sort="__max" title="Max single match">Max${arrow("__max")}</th>`;
-      head += `<th class="${thCls("__min")}" data-sort="__min" title="Min single match">Min${arrow("__min")}</th>`;
+      head += `<th class="${thCls("__max")}" data-sort="__max" data-tip-title="Highest Match (Max)" data-tip-desc="Single highest scouted match score recorded for this robot. Click to sort.">Max${arrow("__max")}</th>`;
+      head += `<th class="${thCls("__min")}" data-sort="__min" data-tip-title="Lowest Match (Min)" data-tip-desc="Single lowest scouted match score recorded for this robot. Click to sort.">Min${arrow("__min")}</th>`;
     }
   });
-  head += `<th class="center">Cmp</th><th class="center">Pick</th></tr>`;
+  head += `<th class="center has-tip" data-tip-title="Compare" data-tip-desc="Check up to 6 teams to compare side-by-side on the Compare tab.">Cmp</th><th class="center has-tip" data-tip-title="Add to Pick List" data-tip-desc="Quickly append this team to the active Pick List.">Pick</th></tr>`;
   table.querySelector("thead").innerHTML = head;
 
   table.querySelectorAll("thead th.sortable").forEach((th) => {
@@ -575,10 +821,14 @@ function renderDashboardTableView() {
       const ccwmVal = off?.ccwm;
       const ccwmStr = ccwmVal !== null && ccwmVal !== undefined ? `${ccwmVal > 0 ? "+" : ""}${fmtNum(ccwmVal, 0)}` : "—";
       const ccwmColor = ccwmVal > 15 ? "var(--green)" : (ccwmVal < -25 ? "var(--danger)" : "var(--ink-secondary)");
-      eventCols = `<td class="mono" style="color:var(--ink-secondary);">${esc(rkStr)}</td>
-        <td class="mono" style="font-size:0.86em; color:var(--ink-muted);">${esc(recStr)}</td>
-        <td class="cell-strong">${esc(oprStr)}</td>
-        <td class="mono" style="color:${ccwmColor};" title="${off?.dpr != null ? `OPR ${fmtNum(off.opr, 1)} - DPR ${fmtNum(off.dpr, 1)}` : ""}">${esc(ccwmStr)}</td>`;
+      eventCols = `<td class="mono" style="color:var(--ink-secondary);">${esc(rkStr)}</td>`;
+      if (isDetailedPreset) {
+        eventCols += `<td class="mono" style="font-size:0.86em; color:var(--ink-muted);">${esc(recStr)}</td>`;
+      }
+      eventCols += `<td class="cell-strong">${esc(oprStr)}</td>`;
+      if (isDetailedPreset) {
+        eventCols += `<td class="mono" style="color:${ccwmColor};" ${off?.dpr != null ? `data-tip-title="CCWM Breakdown" data-tip-desc="OPR ${fmtNum(off.opr, 1)} − DPR ${fmtNum(off.dpr, 1)} = ${ccwmStr}"` : ""}>${esc(ccwmStr)}</td>`;
+      }
     }
 
     let fitCell = "";
@@ -598,31 +848,35 @@ function renderDashboardTableView() {
         }
         return;
       }
+      const shaded = shouldShadeColumn(ck, meta, state.preset);
+      const dynPct = dynamicPctMaps.get(ck)?.get(t.teamnum);
+
       if (meta.kind === "numeric") {
         const st = t.stats[ck];
         const val = st ? (st[state.statMode] ?? st.mean) : 0;
-        const pct = st ? st.percentile : 50;
-        const cls = state.heat ? `pct-cell ${pctBandClass(pct)}` : (ck === primaryKey ? "cell-strong" : "mono");
-        const tip = st
-          ? `Avg ${fmtNum(st.mean)} · Last 3: ${fmtNum(st.last3Mean)} · Med ${fmtNum(st.median)} · Min ${fmtNum(st.min, 0)} · Max ${fmtNum(st.max, 0)}`
+        const pct = dynPct ?? (st ? st.percentile : 50);
+        const cls = shaded ? `pct-cell ${pctBandClass(pct)}` : (ck === primaryKey ? "cell-strong" : "mono");
+        const tipDesc = st
+          ? `${shaded ? `${pctBandLabel(pct)} in event · ` : ""}Avg ${fmtNum(st.mean)} · Last 3: ${fmtNum(st.last3Mean)} · Med ${fmtNum(st.median)} · Range ${fmtNum(st.min, 0)}–${fmtNum(st.max, 0)}`
           : "";
         let trendBadge = "";
         if (ck === primaryKey && state.showTrend && state.statMode === "mean" && t.activeMatches >= 2) {
-          if (t.trendDelta >= 4.0) trendBadge = `<span class="trend-up" title="Last 3: +${fmtNum(t.trendDelta, 1)} vs avg">▲</span>`;
-          else if (t.trendDelta <= -4.0) trendBadge = `<span class="trend-dn" title="Last 3: ${fmtNum(t.trendDelta, 1)} vs avg">▼</span>`;
+          if (t.trendDelta >= 4.0) trendBadge = `<span class="trend-up">▲</span>`;
+          else if (t.trendDelta <= -4.0) trendBadge = `<span class="trend-dn">▼</span>`;
         }
-        cells += `<td class="${cls}" title="${esc(tip)}">${fmtNum(val, dec)}${trendBadge}</td>`;
+        cells += `<td class="${cls}" data-tip-title="Team ${t.teamnum} · ${esc(meta.label)}" data-tip-desc="${esc(tipDesc)}">${fmtNum(val, dec)}${trendBadge}</td>`;
         if (ck === primaryKey && showCeilingFloor) {
           cells += `<td class="mono">${fmtNum(t.primaryMax, 0)}</td>`;
           cells += `<td class="mono" style="color:var(--ink-muted);">${fmtNum(t.primaryMin, 0)}</td>`;
         }
       } else if (meta.kind === "bool") {
         const r = t.rates[ck];
-        const cls = state.heat ? `pct-cell ${pctBandClass(r?.percentile ?? 50)}` : "mono";
-        cells += `<td class="${cls}" title="${r?.count || 0}/${r?.total || 0}">${Math.round(r?.percent ?? 0)}%</td>`;
+        const pct = dynPct ?? (r?.percentile ?? 50);
+        const cls = shaded ? `pct-cell ${pctBandClass(pct)}` : "mono";
+        cells += `<td class="${cls}" data-tip-title="Team ${t.teamnum} · ${esc(meta.label)}" data-tip-desc="${r?.count || 0} of ${r?.total || 0} matches (${Math.round(r?.percent ?? 0)}%)${shaded ? ` · ${pctBandLabel(pct)}` : ""}">${Math.round(r?.percent ?? 0)}%</td>`;
       } else if (meta.kind === "enum") {
         const e = t.enums[ck];
-        cells += `<td class="mono" title="Top: ${esc(e?.topValue || "None")}">${Math.round(e?.successRate ?? 0)}%<span class="cell-sub">${esc(e?.topValue || "None")}</span></td>`;
+        cells += `<td class="mono" data-tip-title="Team ${t.teamnum} · ${esc(meta.label)}" data-tip-desc="Success rate ${Math.round(e?.successRate ?? 0)}% · Most common: ${esc(e?.topValue || "None")}">${Math.round(e?.successRate ?? 0)}%<span class="cell-sub">${esc(e?.topValue || "None")}</span></td>`;
       }
     });
 
@@ -630,7 +884,7 @@ function renderDashboardTableView() {
     const tierTag = t.tier ? `<span class="tier-badge tier-${esc(t.tier)}">${esc(t.tier)}</span>` : "";
     const rowClasses = [isCmp ? "is-compared" : "", isMy ? "is-my-team-row" : "", isDnp ? "is-dnp-row" : ""].filter(Boolean).join(" ");
 
-    return `<tr class="${rowClasses}">
+    return `<tr class="${rowClasses}" data-team-row="${t.teamnum}">
       <td class="sticky-rank">${idx + 1}</td>
       <td class="sticky-team">
         <button class="team-link" data-open-team="${t.teamnum}" title="${esc(nickTip)}">${t.teamnum}${tierTag}</button>
@@ -652,6 +906,26 @@ function renderDashboardTableView() {
   });
   tbody.querySelectorAll("[data-add-pick]").forEach((b) => {
     b.onclick = () => addTeamToActivePickList(Number(b.dataset.addPick));
+  });
+  tbody.querySelectorAll("tr[data-team-row]").forEach((tr) => {
+    tr.addEventListener("contextmenu", (e) => {
+      const tn = Number(tr.dataset.teamRow);
+      const inCmp = state.compareTeams.includes(tn);
+      const isStruck = struckSet.has(tn);
+      const hasSc = Boolean(teamByNum(tn));
+      const items = [
+        { label: "Open Team Breakdown", action: () => openTeamBreakdown(tn) },
+      ];
+      if (hasSc) {
+        items.push({ label: inCmp ? "Remove from Compare" : "Add to Compare", action: () => toggleCompareTeam(tn) });
+      }
+      items.push(
+        { label: "Add to Pick List", action: () => addTeamToActivePickList(tn) },
+        { sep: true },
+        { label: isStruck ? "Unstrike Team" : "Strike Team (Picked)", danger: !isStruck, action: () => toggleTeamStrike(tn) },
+      );
+      openRowContextMenu(e, `Team ${tn}`, items);
+    });
   });
 }
 
@@ -818,6 +1092,9 @@ function renderTeamDetailView(teamnum) {
       ? officialList.map(([mnum, om]) => {
         const side = (om.redTeams || []).includes(teamnum) ? "red" : "blue";
         const scoreStr = om.redScore != null ? `${om.redScore} – ${om.blueScore}` : "Upcoming";
+        const ytBtn = om.hasVideo
+          ? `<a class="btn btn-sm btn-yt" href="${esc(matchYoutubeHref(om.matchKey, om.videoKey))}" target="_blank" rel="noopener noreferrer" data-tip-title="Open on YouTube" data-tip-desc="Open this match directly on YouTube in a new tab.">YT ↗</a>`
+          : "";
         return `<tr>
           <td class="left mono" style="font-weight:700;">${esc(om.label || `Quals ${mnum}`)}</td>
           <td class="left"><span class="alliance-pill alliance-${side}">${side}</span></td>
@@ -825,6 +1102,7 @@ function renderTeamDetailView(teamnum) {
           <td class="center" style="display:flex; gap:4px; justify-content:center; border-right:0;">
             <button class="btn btn-sm" data-prep-match="${esc(om.matchKey)}">Prep</button>
             <button class="btn btn-sm btn-watch" data-watch-match="${esc(om.matchKey)}">▶ Watch</button>
+            ${ytBtn}
           </td>
         </tr>`;
       }).join("")
@@ -889,12 +1167,12 @@ function renderTeamDetailView(teamnum) {
 
   const tbl = document.getElementById("team-matches-table");
   tbl.querySelector("thead").innerHTML = `<tr>
-    <th class="left">Match</th>
-    <th class="left">Side</th>
-    ${hasEvent ? `<th class="center">API Score</th>` : ""}
-    <th>Scout Tot</th>
-    ${phases.map((p) => `<th>${esc(p.label)}</th>`).join("")}
-    ${fields.map((f) => `<th title="${esc(f.label)}">${esc((f.shortLabel || f.key).replace(/%$/, ""))}</th>`).join("")}
+    <th class="left has-tip" data-tip-title="Match Number" data-tip-desc="Qualification match number recorded by our scouter.">Match</th>
+    <th class="left has-tip" data-tip-title="Alliance Side" data-tip-desc="Red or Blue alliance station for this match.">Side</th>
+    ${hasEvent ? `<th class="center has-tip" data-tip-title="Official API Score" data-tip-desc="Final Red–Blue alliance score from The Blue Alliance.">API Score</th>` : ""}
+    <th class="has-tip" data-tip-title="Scouted Total" data-tip-desc="Total points recorded by our scouter for this robot in this match.">Scout Tot</th>
+    ${phases.map((p) => `<th class="has-tip" data-tip-title="${esc(p.label)} Points" data-tip-desc="Scouted points scored during ${esc(p.label)} in this match.">${esc(p.label)}</th>`).join("")}
+    ${fields.map((f) => `<th class="has-tip" data-tip-title="${esc(f.label)}" data-tip-desc="${esc(metricDefinition(catalogByKey(f.key) || { ...f, kind: f.type === "bool" ? "bool" : f.type === "enum" ? "enum" : "numeric" }, true))}">${esc((f.shortLabel || f.key).replace(/%$/, ""))}</th>`).join("")}
     <th class="left">Scouter</th>
     <th class="left">Notes</th>
     <th class="center">Actions</th>
@@ -906,7 +1184,10 @@ function renderTeamDetailView(teamnum) {
       ? `<td class="center mono">${om && om.redScore != null ? `<span class="score-red">${om.redScore}</span>–<span class="score-blue">${om.blueScore}</span>` : "—"}</td>`
       : "";
     const watchBtn = om
-      ? `<button class="btn btn-sm btn-watch" data-watch-match="${esc(om.matchKey)}" title="Watch match video & official breakdown">▶</button>`
+      ? `<button class="btn btn-sm btn-watch" data-watch-match="${esc(om.matchKey)}" data-tip-title="Watch Match Video" data-tip-desc="Play official YouTube video & breakdown inside the app.">▶</button>`
+      : "";
+    const ytBtn = om?.hasVideo
+      ? `<a class="btn btn-sm btn-yt" href="${esc(matchYoutubeHref(om.matchKey, om.videoKey))}" target="_blank" rel="noopener noreferrer" data-tip-title="Open on YouTube" data-tip-desc="Open this match directly on YouTube in a new tab.">YT ↗</a>`
       : "";
     const outBtn = `<button class="btn btn-sm${m.is_outlier ? " btn-danger" : ""}" data-toggle-outlier="${m.id}" data-is-out="${m.is_outlier ? "1" : "0"}" title="${m.is_outlier ? "Unflag outlier" : "Flag broken/dead robot match as outlier"}">${m.is_outlier ? "Outlier" : "Flag"}</button>`;
     return `<tr class="${m.is_outlier ? "is-outlier-row" : ""}">
@@ -924,6 +1205,7 @@ function renderTeamDetailView(teamnum) {
       <td class="left" style="white-space:normal; min-width:175px;">${esc(m.notes || "—")}</td>
       <td class="center" style="display:flex; gap:4px; justify-content:center; border-right:0;">
         ${watchBtn}
+        ${ytBtn}
         <button class="btn btn-sm" data-view-raw="${m.id}" title="View raw .txt file">.txt</button>
         ${outBtn}
       </td>
@@ -1436,12 +1718,16 @@ function renderSynergyTable() {
     return;
   }
 
+  const fitPctMap = computeEventPercentiles(list, (c) => c.teamnum, (c) => c.synergyScore);
+  const struckSet = getStruckTeamSet();
+
   tbody.innerHTML = list.slice(0, 20).map((c, idx) => {
     const noteBits = [];
     if (c.tags?.length) noteBits.push(c.tags.join(", "));
     if (c.pitNotes) noteBits.push(c.pitNotes);
     const noteText = noteBits.join(" · ") || "—";
-    return `<tr class="${c.picked || c.tier === "DNP" ? "is-dnp-row" : ""}">
+    const fitPct = fitPctMap.get(c.teamnum) ?? 50;
+    return `<tr class="${c.picked || c.tier === "DNP" ? "is-dnp-row" : ""}" data-syn-row="${c.teamnum}">
       <td class="center mono" style="color:var(--ink-muted);">${idx + 1}</td>
       <td class="left">
         <button class="team-link" data-open-team="${c.teamnum}">${c.teamnum}</button>
@@ -1458,7 +1744,7 @@ function renderSynergyTable() {
       <td class="mono">${c.teleAvg != null ? fmtNum(c.teleAvg, 1) : "—"}</td>
       <td class="mono">${c.endgameRate != null ? `${Math.round(c.endgameRate)}%` : "—"}</td>
       <td class="cell-strong">${c.combinedOpr != null ? fmtNum(c.combinedOpr, 1) : (c.combinedScout != null ? fmtNum(c.combinedScout, 1) : "—")}</td>
-      <td class="pct-cell ${pctBandClass(c.synergyScore)}">${fmtNum(c.synergyScore, 0)}</td>
+      <td class="pct-cell ${pctBandClass(fitPct)}" data-tip-title="Team ${c.teamnum} · Partner Fit" data-tip-desc="${pctBandLabel(fitPct)} among candidates (Fit ${fmtNum(c.synergyScore, 0)})">${fmtNum(c.synergyScore, 0)}</td>
       <td class="left" style="font-size:0.8em; color:var(--ink-secondary); max-width:200px; overflow:hidden; text-overflow:ellipsis;" title="${esc(noteText)}">${esc(truncName(noteText, 34))}</td>
       <td class="center" style="display:flex; gap:4px; justify-content:center; border-right:0;">
         ${c.scoutMatches > 0 && captainNum && teamByNum(captainNum) ? `<button class="btn btn-sm" data-syn-vs="${c.teamnum}" title="Compare with Team ${captainNum}">Cmp</button>` : ""}
@@ -1478,6 +1764,18 @@ function renderSynergyTable() {
       renderHeader();
       renderCompareSection();
     };
+  });
+  tbody.querySelectorAll("tr[data-syn-row]").forEach((tr) => {
+    tr.addEventListener("contextmenu", (e) => {
+      const tn = Number(tr.dataset.synRow);
+      const isStruck = struckSet.has(tn);
+      openRowContextMenu(e, `Team ${tn}`, [
+        { label: "Open Team Breakdown", action: () => openTeamBreakdown(tn) },
+        { label: "Add to Pick List", action: () => addTeamToActivePickList(tn) },
+        { sep: true },
+        { label: isStruck ? "Unstrike Team" : "Strike Team (Picked)", danger: !isStruck, action: () => toggleTeamStrike(tn) },
+      ]);
+    });
   });
 }
 
@@ -1694,19 +1992,23 @@ function renderMatchLogContent() {
       : `<span style="font-size:0.8em; color:var(--ink-muted);">—</span>`;
 
     const hasMy = m.redTeams.includes(myTeam) || m.blueTeams.includes(myTeam);
+    const ytHref = matchYoutubeHref(m.matchKey, m.videoKey);
     const videoBtn = m.hasVideo
-      ? `<button class="btn btn-sm btn-watch" data-watch-match="${esc(m.matchKey)}" title="Watch FIRST Robotics YouTube video & official breakdown in app">▶ Watch</button>`
-      : `<button class="btn btn-sm" data-watch-match="${esc(m.matchKey)}" title="Open match details & breakdown">Details</button>`;
-    const prepBtn = `<button class="btn btn-sm" data-prep-match="${esc(m.matchKey)}" title="Open 3v3 Drive Team Strategy Briefing for this match">Prep</button>`;
+      ? `<button class="btn btn-sm btn-watch" data-watch-match="${esc(m.matchKey)}" data-tip-title="Watch In-App" data-tip-desc="Play official FIRST YouTube video beside score breakdown & scouted notes.">▶ Watch</button>`
+      : `<button class="btn btn-sm" data-watch-match="${esc(m.matchKey)}" data-tip-title="Match Details" data-tip-desc="View official score breakdown & scouted notes.">Details</button>`;
+    const ytBtn = m.hasVideo
+      ? `<a class="btn btn-sm btn-yt" href="${esc(ytHref)}" target="_blank" rel="noopener noreferrer" data-tip-title="Open on YouTube" data-tip-desc="Jump straight to this match's official YouTube video in a new tab.">YT ↗</a>`
+      : "";
+    const prepBtn = `<button class="btn btn-sm" data-prep-match="${esc(m.matchKey)}" data-tip-title="3v3 Strategy Prep" data-tip-desc="Load these 6 robots into the 3v3 Matchup simulator.">Prep</button>`;
 
-    const mainRow = `<tr class="${hasMy ? "is-my-team-row" : ""}">
+    const mainRow = `<tr class="${hasMy ? "is-my-team-row" : ""}" data-match-row="${esc(m.matchKey)}" data-match-label="${esc(m.label)}" data-match-yt="${esc(ytHref)}" data-match-hasvid="${m.hasVideo ? "1" : "0"}">
       <td class="left mono" style="font-weight:700;">${esc(m.label)}</td>
       <td>${renderAlliance(m.redTeams, "red", scoutedSet)}</td>
       <td>${renderAlliance(m.blueTeams, "blue", scoutedSet)}</td>
       <td class="center">${scoreHtml}</td>
       <td>${predHtml}</td>
       <td>${scoutCell}</td>
-      <td class="center"><div style="display:inline-flex; gap:4px;">${prepBtn}${videoBtn}</div></td>
+      <td class="center"><div style="display:inline-flex; gap:4px;">${prepBtn}${videoBtn}${ytBtn}</div></td>
     </tr>`;
 
     if (!isExpanded || m.scoutedCount === 0) return mainRow;
@@ -1717,6 +2019,7 @@ function renderMatchLogContent() {
         <div style="display:flex; gap:6px;">
           <button class="btn btn-sm" data-prep-match="${esc(m.matchKey)}">Open 3v3 Strategy Prep</button>
           <button class="btn btn-sm btn-watch" data-watch-match="${esc(m.matchKey)}">▶ Open Video &amp; Official Breakdown</button>
+          ${ytBtn}
         </div>
       </div>
       <div class="match-expand-grid">
@@ -1756,6 +2059,21 @@ function renderMatchLogContent() {
   tbody.querySelectorAll("[data-watch-match]").forEach((b) => { b.onclick = () => openMatchVideoModal(b.dataset.watchMatch); });
   tbody.querySelectorAll("[data-prep-match]").forEach((b) => { b.onclick = () => openStrategyForMatch(b.dataset.prepMatch); });
   tbody.querySelectorAll("[data-view-raw]").forEach((b) => { b.onclick = () => openRecordRawModal(Number(b.dataset.viewRaw)); });
+  tbody.querySelectorAll("tr[data-match-row]").forEach((tr) => {
+    tr.addEventListener("contextmenu", (e) => {
+      const mk = tr.dataset.matchRow;
+      const lbl = tr.dataset.matchLabel || mk;
+      const yt = tr.dataset.matchYt;
+      const items = [
+        { label: "▶ Watch Video & Breakdown", action: () => openMatchVideoModal(mk) },
+        { label: "Open 3v3 Matchup Prep", action: () => openStrategyForMatch(mk) },
+      ];
+      if (tr.dataset.matchHasvid === "1" && yt) {
+        items.push({ sep: true }, { label: "Open Video on YouTube ↗", href: yt });
+      }
+      openRowContextMenu(e, lbl, items);
+    });
+  });
 }
 
 // 3b. raw scout files table
@@ -2583,6 +2901,7 @@ function bindEvents() {
     showToast(`Ranked ${active.name} by Fit`);
   };
   document.getElementById("cust-reset-btn").onclick = async () => {
+    state.theme = "dark";
     state.accent = "blue";
     state.density = "normal";
     state.excludeOutliers = false;
@@ -2592,6 +2911,7 @@ function bindEvents() {
     state.showTrend = true;
     state.showCustomFit = false;
     state.weights = { ...WEIGHT_PRESETS.balanced };
+    localStorage.setItem("sc_theme", "dark");
     localStorage.setItem("sc_accent", "blue");
     localStorage.setItem("sc_density", "normal");
     localStorage.setItem("sc_projector", "off");
@@ -2870,13 +3190,28 @@ function bindEvents() {
     });
   };
 
+  document.querySelectorAll("#sync-past-presets [data-event-preset]").forEach((btn) => {
+    btn.onclick = () => {
+      const ek = btn.dataset.eventPreset;
+      document.getElementById("sync-event-key").value = ek;
+      const myTeam = document.getElementById("sync-my-team").value.trim();
+      const tbaKey = document.getElementById("sync-tba-key").value.trim();
+      runEventSync(ek, myTeam, tbaKey, "sync-status");
+    };
+  });
+
   document.getElementById("point-popover-close").onclick = closePointPopover;
   document.addEventListener("mousedown", (e) => {
     const pop = document.getElementById("point-popover");
     if (pop.classList.contains("open") && !pop.contains(e.target) && e.target.tagName !== "CANVAS") {
       closePointPopover();
     }
+    const menu = document.getElementById("row-context-menu");
+    if (menu && menu.classList.contains("open") && !menu.contains(e.target)) {
+      closeRowContextMenu();
+    }
   });
+  window.addEventListener("scroll", closeRowContextMenu, true);
 }
 
 function bindShortcuts() {
@@ -2884,6 +3219,8 @@ function bindShortcuts() {
     const tag = (e.target.tagName || "").toLowerCase();
     const typing = tag === "input" || tag === "textarea" || tag === "select";
     if (e.key === "Escape") {
+      hideTooltip();
+      closeRowContextMenu();
       closePointPopover();
       closeCustomizeDrawer();
       closeRawViewerModal();

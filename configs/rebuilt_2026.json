@@ -50,23 +50,19 @@
     }
   ],
   "computedMetrics": [
-    { "key": "auto_points", "label": "Auto Pts", "shortLabel": "Auto", "category": "Points", "op": "phase_points", "phase": "auto" },
-    { "key": "teleop_points", "label": "Teleop Pts", "shortLabel": "Tele", "category": "Points", "op": "phase_points", "phase": "teleop" },
-    { "key": "endgame_points", "label": "Tower Pts", "shortLabel": "End", "category": "Points", "op": "phase_points", "phase": "endgame" },
+    { "key": "auto_points", "label": "Auto Points", "shortLabel": "Auto", "category": "Points", "op": "phase_points", "phase": "auto" },
+    { "key": "teleop_points", "label": "Teleop Points", "shortLabel": "Teleop", "category": "Points", "op": "phase_points", "phase": "teleop" },
+    { "key": "endgame_points", "label": "Endgame Tower Points", "shortLabel": "Endgame", "category": "Points", "op": "phase_points", "phase": "endgame" },
     { "key": "total_points", "label": "Total Points", "shortLabel": "Total", "category": "Points", "op": "sum_metrics", "metrics": ["auto_points", "teleop_points", "endgame_points"] },
-    { "key": "total_fuel", "label": "Total Fuel", "shortLabel": "Fuel", "category": "Fuel", "op": "sum", "fields": ["auto_fuel", "tele_fuel", "endgame_fuel"] },
-    { "key": "active_fuel", "label": "Tele + End Fuel", "shortLabel": "Act.F", "category": "Fuel", "op": "sum", "fields": ["tele_fuel", "endgame_fuel"] }
+    { "key": "total_fuel", "label": "Total Fuel Scored", "shortLabel": "Fuel", "category": "Fuel", "op": "sum", "fields": ["auto_fuel", "tele_fuel", "endgame_fuel"] },
+    { "key": "active_fuel", "label": "Teleop + Endgame Fuel", "shortLabel": "Active Fuel", "category": "Fuel", "op": "sum", "fields": ["tele_fuel", "endgame_fuel"] }
   ],
   "primaryMetric": "total_points",
   "primaryEnumField": "endgame",
   "presets": {
-    "all_numbers": {
-      "label": "All Numbers",
-      "columns": [
-        "total_points", "auto_points", "teleop_points", "endgame_points",
-        "auto_fuel", "tele_fuel", "endgame_fuel", "total_fuel",
-        "fuel_passed", "auto_tower", "endgame"
-      ]
+    "overview": {
+      "label": "Overview",
+      "columns": ["total_points", "auto_points", "teleop_points", "endgame_points", "total_fuel", "endgame"]
     },
     "auto": {
       "label": "Auto",
@@ -79,6 +75,14 @@
     "endgame": {
       "label": "Tower & Roles",
       "columns": ["endgame_points", "endgame", "auto_tower", "trench", "bump", "defending", "groundpickup"]
+    },
+    "all_numbers": {
+      "label": "All",
+      "columns": [
+        "total_points", "auto_points", "teleop_points", "endgame_points",
+        "auto_fuel", "tele_fuel", "endgame_fuel", "total_fuel",
+        "fuel_passed", "auto_tower", "endgame"
+      ]
     }
   },
   "defaultCompareCharts": ["total_points", "auto_fuel", "tele_fuel", "endgame_fuel", "fuel_passed", "endgame"],

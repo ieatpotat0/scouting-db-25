@@ -57,13 +57,9 @@
   "primaryMetric": "total_points",
   "primaryEnumField": "endgame",
   "presets": {
-    "all_numbers": {
-      "label": "All Numbers",
-      "columns": [
-        "total_points", "auto_points", "teleop_points", "endgame_points",
-        "auto_primary", "tele_primary", "total_primary", "auto_secondary", "tele_secondary",
-        "tele_bonus", "auto_leave", "endgame"
-      ]
+    "overview": {
+      "label": "Overview",
+      "columns": ["total_points", "auto_points", "teleop_points", "endgame_points", "total_primary", "endgame"]
     },
     "auto": {
       "label": "Auto",
@@ -76,6 +72,14 @@
     "endgame": {
       "label": "Endgame & Roles",
       "columns": ["endgame_points", "endgame", "defending", "groundpickup", "feeder"]
+    },
+    "all_numbers": {
+      "label": "All",
+      "columns": [
+        "total_points", "auto_points", "teleop_points", "endgame_points",
+        "auto_primary", "tele_primary", "total_primary", "auto_secondary", "tele_secondary",
+        "tele_bonus", "auto_leave", "endgame"
+      ]
     }
   },
   "defaultCompareCharts": ["total_points", "auto_points", "teleop_points", "total_primary", "total_secondary", "endgame"],

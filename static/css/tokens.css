@@ -91,17 +91,13 @@
   --danger: #B42318;
   --danger-soft: #FEE4E2;
 
-  /* 5-band heat scale for numerical scanning on projectors */
-  --pct-0-bg: #F9D8D5;
-  --pct-0-fg: #7A1C16;
-  --pct-1-bg: #FBECE7;
-  --pct-1-fg: #7A2E14;
-  --pct-2-bg: #F4F3EE;
-  --pct-2-fg: #2D2B26;
-  --pct-3-bg: #D8EFE4;
-  --pct-3-fg: #0B4F32;
-  --pct-4-bg: #0F7B5F;
-  --pct-4-fg: #FFFFFF;
+  /* Restrained 3-band percentile scale (Green >= 70%, Yellow 30-69%, Red < 30%) */
+  --pct-high-bg: #E3F5EC;
+  --pct-high-fg: #0D5C43;
+  --pct-mid-bg: #FBF4DC;
+  --pct-mid-fg: #7A5608;
+  --pct-low-bg: #FDEAE8;
+  --pct-low-fg: #99221A;
 
   --chart-grid: #DFDCD2;
   --chart-axis: #43413B;
@@ -117,22 +113,22 @@
   --shadow-md: 0 10px 28px rgba(20, 20, 19, 0.16);
 }
 
-/* High-contrast Dark theme for dim auditoriums / night strategy rooms */
+/* High-contrast Dark theme (Default) for projectors and strategy rooms */
 [data-theme="dark"] {
-  --bg-canvas: #111315;
-  --bg-surface: #181B1F;
-  --bg-subtle: #22262C;
-  --bg-hover: #1E2228;
+  --bg-canvas: #0E1116;
+  --bg-surface: #151921;
+  --bg-subtle: #1D222C;
+  --bg-hover: #212733;
   --bg-selected: #162844;
-  --bg-backdrop: rgba(0, 0, 0, 0.65);
+  --bg-backdrop: rgba(0, 0, 0, 0.68);
 
-  --border: #333942;
-  --border-subtle: #252A32;
-  --border-strong: #565F6D;
+  --border: #2D3542;
+  --border-subtle: #222833;
+  --border-strong: #4A5465;
 
   --ink: #F2F4F7;
-  --ink-secondary: #C6CCD4;
-  --ink-muted: #939CA8;
+  --ink-secondary: #C5CDD8;
+  --ink-muted: #8E98A8;
 
   --accent: #4C9AFF;
   --accent-hover: #74B0FF;
@@ -144,34 +140,31 @@
   --blue-soft: #162947;
   --green: #2EB88A;
   --green-soft: #123328;
-  --amber: #F0A020;
-  --amber-soft: #3B280B;
+  --amber: #EAB308;
+  --amber-soft: #352A0D;
   --danger: #F05D4E;
   --danger-soft: #3D1C1A;
 
-  --pct-0-bg: #4A1F1D;
-  --pct-0-fg: #FFC7C2;
-  --pct-1-bg: #3D281B;
-  --pct-1-fg: #FCD5B5;
-  --pct-2-bg: #232830;
-  --pct-2-fg: #D3D8DF;
-  --pct-3-bg: #163E30;
-  --pct-3-fg: #A3ECD1;
-  --pct-4-bg: #229A73;
-  --pct-4-fg: #FFFFFF;
+  /* Restrained 3-band percentile scale in dark mode */
+  --pct-high-bg: rgba(46, 184, 138, 0.14);
+  --pct-high-fg: #6EE7B7;
+  --pct-mid-bg: rgba(234, 179, 8, 0.10);
+  --pct-mid-fg: #F4D576;
+  --pct-low-bg: rgba(240, 93, 78, 0.13);
+  --pct-low-fg: #FCA5A5;
 
-  --chart-grid: #2C323B;
-  --chart-axis: #C6CCD4;
+  --chart-grid: #272E3A;
+  --chart-axis: #C5CDD8;
   --chart-ref: #8B95A3;
-  --chart-surface: #181B1F;
+  --chart-surface: #151921;
   --chart-series-1: #4C9AFF;
   --chart-series-2: #F05D4E;
   --chart-series-3: #2EB88A;
-  --chart-series-4: #F0A020;
+  --chart-series-4: #EAB308;
   --chart-series-5: #CBD5E1;
   --chart-series-6: #E56AA3;
 
-  --shadow-md: 0 12px 36px rgba(0, 0, 0, 0.55);
+  --shadow-md: 0 12px 36px rgba(0, 0, 0, 0.58);
 }
 
 /* Motion & interaction tokens */

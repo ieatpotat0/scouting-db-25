@@ -37,6 +37,7 @@ class ScoutingDashboardTestCase(unittest.TestCase):
         self.assertEqual(data["overview"]["kpis"]["recordCount"], 31)
         self.assertEqual(data["overview"]["kpis"]["teamCount"], 25)
         self.assertEqual(len(data["pickLists"]), 2)
+        self.assertIn("overview", data["config"]["presets"])
         self.assertIn("all_numbers", data["config"]["presets"])
         self.assertIsNone(data["myTeam"])
 
@@ -302,6 +303,10 @@ class ScoutingDashboardTestCase(unittest.TestCase):
         self.assertEqual(dbody["match"]["videoKey"], "Zlelgh2yWNQ")
         self.assertEqual(dbody["match"]["embedUrl"], "https://www.youtube.com/embed/Zlelgh2yWNQ?rel=0&modestbranding=1")
         self.assertEqual(len(dbody["breakdownRows"]), 1)
+
+        yt_redir = self.client.get("/api/event/match/2026test_qm2/youtube")
+        self.assertEqual(yt_redir.status_code, 302)
+        self.assertEqual(yt_redir.headers["Location"], "https://www.youtube.com/watch?v=Zlelgh2yWNQ")
 
         self.assertEqual(self.client.post("/api/event/clear").status_code, 200)
         self.assertIsNone(self.client.get("/api/event/status").get_json()["event"])

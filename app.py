@@ -8,10 +8,11 @@ import io
 import json
 import os
 import secrets
+import urllib.parse
 from pathlib import Path
 from typing import Any
 
-from flask import Flask, Response, jsonify, render_template, request, send_file
+from flask import Flask, Response, jsonify, redirect, render_template, request, send_file
 
 import analytics
 import database as db
@@ -1106,6 +1107,30 @@ def api_event_match_detail(match_key: str):
         "scoutedRecords": scouted_entries,
         "fetchWarning": fetch_warning,
     })
+
+
+@app.route("/api/event/match/<match_key>/youtube")
+def api_event_match_youtube(match_key: str):
+    """Resolve and redirect directly to the official FIRST Robotics YouTube video for a match."""
+    db_path = _current_db_path()
+    match = db.fetch_official_match_by_key(match_key, db_path=db_path)
+    if match is None:
+        return jsonify({"error": f"Match '{match_key}' not found in synced event."}), 404
+
+    video_key = (match.get("video_key") or "").strip()
+    is_demo_event = str(match.get("event_key") or "").lower().endswith("demo")
+    if not video_key and not is_demo_event and match.get("has_video"):
+        try:
+            detail = frc_api.fetch_match_video_and_breakdown(match_key, tba_api_key=_active_tba_key(db_path))
+            db.update_match_video_and_breakdown(match_key, detail, db_path=db_path)
+            video_key = (detail.get("video_key") or "").strip()
+        except Exception:
+            video_key = ""
+
+    if video_key:
+        return redirect(f"https://www.youtube.com/watch?v={video_key}", code=302)
+    q = urllib.parse.quote(f"{match['event_key']} {match['label']}")
+    return redirect(f"https://www.youtube.com/@FIRSTRoboticsCompetition/search?query={q}", code=302)
 
 
 # Exports & in-app raw preview

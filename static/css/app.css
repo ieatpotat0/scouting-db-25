@@ -662,11 +662,9 @@ table.data-table {
   font-family: var(--font-mono);
   font-weight: 600;
 }
-.pct-0 { background: var(--pct-0-bg); color: var(--pct-0-fg); }
-.pct-1 { background: var(--pct-1-bg); color: var(--pct-1-fg); }
-.pct-2 { background: var(--pct-2-bg); color: var(--pct-2-fg); }
-.pct-3 { background: var(--pct-3-bg); color: var(--pct-3-fg); }
-.pct-4 { background: var(--pct-4-bg); color: var(--pct-4-fg); }
+.pct-high { background: var(--pct-high-bg); color: var(--pct-high-fg); }
+.pct-mid { background: var(--pct-mid-bg); color: var(--pct-mid-fg); }
+.pct-low { background: var(--pct-low-bg); color: var(--pct-low-fg); }
 
 .cell-strong {
   font-family: var(--font-mono);
@@ -2009,6 +2007,178 @@ button.event-pill:hover {
 }
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(120, 130, 145, 0.56);
+}
+
+.panel,
+.panel-title {
+  scroll-margin-top: 58px;
+}
+
+/* Subtle hover-definition cue on table headers */
+.data-table thead th.has-tip > span,
+.data-table thead th.has-tip {
+  text-decoration: underline dotted var(--border-strong);
+  text-underline-offset: 3px;
+}
+
+/* Instant floating column-header & metric hover tooltip */
+.col-tooltip {
+  position: fixed;
+  z-index: 2500;
+  isolation: isolate;
+  max-width: 280px;
+  padding: 8px 11px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  color: var(--ink);
+  pointer-events: none;
+  display: none;
+  font-size: 12px;
+  line-height: 1.4;
+}
+[data-theme="dark"] .col-tooltip {
+  background: #1C222D;
+  border-color: #546075;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.78);
+}
+.col-tooltip.visible {
+  display: block;
+}
+.col-tooltip-title {
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 2px;
+}
+.col-tooltip-desc {
+  color: var(--ink-secondary);
+}
+.col-tooltip-scale {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 11px;
+  color: var(--ink-muted);
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tip-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.tip-dot::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.tip-dot.hi::before { background: var(--green); }
+.tip-dot.md::before { background: var(--amber); }
+.tip-dot.lo::before { background: var(--red); }
+
+/* Right-click row context menu */
+.context-menu {
+  position: fixed;
+  z-index: 1300;
+  min-width: 190px;
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-md);
+  display: none;
+  flex-direction: column;
+  gap: 1px;
+}
+.context-menu.open {
+  display: flex;
+}
+.context-menu-head {
+  padding: 5px 9px 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 2px;
+}
+.context-menu-item {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-xs);
+  padding: 6px 9px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-decoration: none;
+}
+.context-menu-item:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.context-menu-item.danger:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.context-menu-sep {
+  height: 1px;
+  background: var(--border-subtle);
+  margin: 3px 4px;
+}
+
+/* Past competitions quick chips in Sync modal */
+.event-preset-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+.event-preset-lbl {
+  font-size: 0.76em;
+  color: var(--ink-muted);
+  font-weight: 600;
+  margin-right: 2px;
+}
+.event-chip {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.75em;
+  font-weight: 600;
+  padding: 2px 7px;
+  cursor: pointer;
+}
+.event-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* Subtle direct YouTube external button */
+.btn-yt {
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.76em;
+  padding: 0 7px;
+}
+.btn-yt:hover {
+  border-color: var(--red);
+  color: var(--red);
+  background: var(--red-soft);
 }
 
 @media (prefers-reduced-motion: reduce) {

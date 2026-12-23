@@ -1,12 +1,12 @@
 # FRC Scouting Dashboard
 
-FRC scouting dashboard built for projector analysis and alliance selection meetings. Pulls official competition data via The Blue Alliance, Statbotics, and FIRST Robotics YouTube APIs (pre-loaded before launch or synced live) alongside scouted `.txt` match reports in a local SQLite database.
+Minimal FRC scouting dashboard built for projectors and alliance selection meetings. Defaults to **Dark Mode** and pulls official competition data via The Blue Alliance, Statbotics, and FIRST Robotics YouTube APIs alongside scouted `.txt` match reports in a local SQLite database.
 
-Configured by default with an anonymized **2026 REBUILT** demo dataset and driven by `game_config.json` so any season's scoring fields can be swapped in without code changes.
+Pre-loaded with an anonymized **2026 REBUILT** demo dataset (`Teams 111–147`) and driven by `game_config.json` so any season's scoring fields can be swapped in without code changes.
 
 ## Screenshots
 
-| Dashboard (Official API + REBUILT Scout Numbers) | Team Breakdown (Pit Notes, Charts & Outliers) |
+| Dashboard (Dark Default · Overview & Hover Definitions) | Team Breakdown (Charts, Pit Notes & Video Links) |
 |---|---|
 | ![Dashboard](docs/screenshots/01_dashboard.png) | ![Team Breakdown](docs/screenshots/02_team_breakdown.png) |
 
@@ -14,17 +14,20 @@ Configured by default with an anonymized **2026 REBUILT** demo dataset and drive
 |---|---|
 | ![3v3 Matchup](docs/screenshots/03_matchup_3v3.png) | ![Partner Finder](docs/screenshots/04_partner_finder.png) |
 
-| In-App YouTube Match Video & Official Breakdown | Dark Mode + Live Pick List |
+| In-App YouTube Match Video & Official Breakdown | Live Pick List & Strike Filter |
 |---|---|
 | ![Match Video](docs/screenshots/05_match_video.png) | ![Dark Pick List](docs/screenshots/06_dark_picklist.png) |
 
-## Views
+## Views & Interactions
 
-- **Dashboard**: Full-width numeric table with official `Rk`, `W-L`, `OPR/EPA`, and `CCWM` beside scouted averages (`Avg`, `Med`, `Last 3`, `Max`, `Min`, `Total`). Click any team for pit tier/notes, charts, video links, and outlier flagging.
-- **Compare**: Multi-graph side-by-side comparison (`Compare Teams`), plus `Matchup & Synergy` for 3v3 alliance breakdowns and `1st Pick / 2nd Pick` partner rankings for any captain team.
-- **Matches**: Official match log with Day 1 cutoff predictions, expandable scouted data, 1-click `Prep` into 3v3 matchup, embedded YouTube video playback, and a raw `.txt` / export preview viewer.
-- **Pick List (`L`)**: Docked drag-and-drop list with `Auto-Rank`, inline pit notes, `Strike` toggles, `Hide struck teams` filter for live alliance selection, and `.txt` export.
-- **Settings (`C`)**: Optional team highlight, 5 neutral accent colors, `Compact / Standard / Big Text` density, outlier exclusion, and custom fit weights.
+- **Dashboard**: Clean **Overview** table (`Rank`, `OPR/EPA`, `Matches`, `Total`, `Auto`, `Teleop`, `Endgame`, `Fuel`, `Tower`) with phase tabs (`Auto`, `Teleop`, `Tower & Roles`, `All`) and stat modes (`Avg`, `Med`, `Last 3`, `Max`, `Min`, `Total`).
+  - **Hover Definitions**: Hover any column header or stat button to see what it means.
+  - **Event-Relative Shading**: Calm 3-band percentile color coding on key score columns only — **Green** (top 30%), **Yellow** (middle 40%), **Red** (bottom 30%) relative to the current competition.
+  - **Right-Click Menu**: Right-click any team or match row for instant actions (Open Breakdown, Compare, Add to Pick List, Strike, Watch Video, or Open on YouTube).
+- **Compare**: Multi-graph side-by-side comparison (`Compare Teams`), plus `Matchup & Synergy` for 3v3 alliance breakdowns and `1st Pick / 2nd Pick` partner rankings.
+- **Matches**: Official match log with Day 1 cutoff predictions, expandable scouted data, 1-click `Prep`, embedded in-app YouTube playback (`▶ Watch`), direct YouTube links (`YT ↗`), and a raw `.txt` / export preview viewer.
+- **Sync & Data**: Sync any live or past competition by event key, TBA/Statbotics URL, or 1-click **Past TBA Events** presets (`2026casnv`, `2025casj`, `2025gal`, `2024casj`), plus drag-and-drop `.txt`/`.csv`/`.json` uploads.
+- **Pick List (`L`) & Settings (`C`)**: Docked drag-and-drop pick list with `Strike` + `Hide struck teams`, Dark/Light toggle (`T`), 5 accent colors, `Compact / Standard / Big Text` density, outlier exclusion, and custom fit weights.
 
 ## Quick Start
 
@@ -53,7 +56,7 @@ Open `http://127.0.0.1:5000`. Optionally set `TBA_API_KEY` (or enter it in **Syn
 
 ## Adapting for a New Season
 
-Edit `game_config.json` (or pick a schema under `configs/` inside **Sync & Data**) to update scoring fields, point weights, presets, and charts. Sample datasets live in `test_data_rebuilt_2026/` (REBUILT 2026) and `test_data/` (Reefscape 2025).
+Edit `game_config.json` (or switch schemas under `configs/` inside **Sync & Data**) to update scoring fields, point weights, presets, and charts. Sample `.txt` datasets live in `test_data_rebuilt_2026/` (REBUILT 2026) and `test_data/` (Reefscape 2025).
 
 ## Tests
 

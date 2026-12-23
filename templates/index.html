@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light" data-accent="blue" data-density="normal" data-projector="off">
+<html lang="en" data-theme="dark" data-accent="blue" data-density="normal" data-projector="off">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -34,7 +34,7 @@
       </button>
       <button class="btn" id="open-upload-btn" title="Sync FRC Event API and upload files">Sync &amp; Data</button>
       <button class="btn" id="open-customize-btn" title="Settings (C)">Settings</button>
-      <button class="btn" id="toggle-theme-btn" title="Light / Dark theme (T)">Dark</button>
+      <button class="btn" id="toggle-theme-btn" title="Light / Dark theme (T)">Light</button>
     </div>
   </header>
 
@@ -49,23 +49,23 @@
             <div class="toolbar-group">
               <div class="segmented" id="preset-tabs" role="tablist" aria-label="Column group"></div>
               <div class="segmented" id="stat-mode-tabs" role="tablist" aria-label="Statistic aggregation">
-                <button class="seg-btn active" data-stat="mean">Avg</button>
-                <button class="seg-btn" data-stat="median">Med</button>
-                <button class="seg-btn" data-stat="last3Mean" title="Average of last 3 matches">Last 3</button>
-                <button class="seg-btn" data-stat="max">Max</button>
-                <button class="seg-btn" data-stat="min">Min</button>
-                <button class="seg-btn" data-stat="sum">Total</button>
+                <button class="seg-btn active" data-stat="mean" data-tip-title="Average (Mean)" data-tip-desc="Mean score per scouted match across the event.">Avg</button>
+                <button class="seg-btn" data-stat="median" data-tip-title="Median" data-tip-desc="Middle match score — ignores single-match spikes or breakdowns.">Med</button>
+                <button class="seg-btn" data-stat="last3Mean" data-tip-title="Last 3 Matches" data-tip-desc="Average of a robot's 3 most recent matches to spot late-event improvement.">Last 3</button>
+                <button class="seg-btn" data-stat="max" data-tip-title="Ceiling (Max)" data-tip-desc="Highest single-match score recorded for each robot.">Max</button>
+                <button class="seg-btn" data-stat="min" data-tip-title="Floor (Min)" data-tip-desc="Lowest single-match score recorded for each robot.">Min</button>
+                <button class="seg-btn" data-stat="sum" data-tip-title="Season / Event Total" data-tip-desc="Sum of points across all scouted matches.">Total</button>
               </div>
               <div class="segmented" id="dash-scope-tabs" style="display:none;" role="tablist" aria-label="Team list scope">
-                <button class="seg-btn active" data-scope="scouted">Scouted</button>
-                <button class="seg-btn" data-scope="event">All Event</button>
+                <button class="seg-btn active" data-scope="scouted" data-tip-title="Scouted Teams" data-tip-desc="Only teams with at least one uploaded scouting report.">Scouted</button>
+                <button class="seg-btn" data-scope="event" data-tip-title="All Event Teams" data-tip-desc="Every team registered in the synced TBA event, including unscouted robots.">All Event</button>
               </div>
             </div>
 
             <div class="toolbar-group">
               <input type="text" class="field-input" id="dash-search" placeholder="Search team / note (/)" style="width:165px;">
-              <label class="field-label">
-                Min n
+              <label class="field-label" data-tip-title="Minimum Matches" data-tip-desc="Hide teams with fewer than this many scouted matches.">
+                Min M
                 <select class="field-select" id="dash-min-matches" aria-label="Minimum matches">
                   <option value="1">1+</option>
                   <option value="2">2+</option>
@@ -73,7 +73,7 @@
                   <option value="5">5+</option>
                 </select>
               </label>
-              <button class="btn btn-toggled" id="dash-heat-btn" title="Toggle heat shading">Heat</button>
+              <button class="btn btn-toggled" id="dash-heat-btn" data-tip-title="Percentile Shading" data-tip-desc="Highlights key score columns relative to this event's distribution." data-tip-scale="1">Color</button>
               <button class="btn btn-primary" id="dash-go-compare-btn">Compare (<span id="dash-cmp-num">0</span>)</button>
             </div>
           </div>
@@ -237,16 +237,16 @@
                   <tr>
                     <th class="center">#</th>
                     <th class="left">Team</th>
-                    <th>Rk</th>
-                    <th>OPR</th>
-                    <th>CCWM</th>
-                    <th>Avg</th>
-                    <th>Last 3</th>
-                    <th>Auto</th>
-                    <th>Tele</th>
-                    <th>End%</th>
-                    <th title="Combined Captain + Partner OPR">2-Bot OPR</th>
-                    <th>Fit</th>
+                    <th class="has-tip" data-tip-title="Official Rank" data-tip-desc="Current event ranking from The Blue Alliance.">Rank</th>
+                    <th class="has-tip" data-tip-title="OPR — Offensive Power Rating" data-tip-desc="Estimated points this robot contributes per match from official alliance scores.">OPR</th>
+                    <th class="has-tip" data-tip-title="CCWM — Winning Margin" data-tip-desc="OPR minus DPR: how many points this robot adds to its alliance's margin of victory.">CCWM</th>
+                    <th class="has-tip" data-tip-title="Scouted Average" data-tip-desc="Average total points per match recorded by our scouters.">Avg</th>
+                    <th class="has-tip" data-tip-title="Last 3 Matches" data-tip-desc="Average score over this robot's 3 most recent scouted matches.">Last 3</th>
+                    <th class="has-tip" data-tip-title="Auto Average" data-tip-desc="Average autonomous phase points per scouted match.">Auto</th>
+                    <th class="has-tip" data-tip-title="Teleop Average" data-tip-desc="Average teleop phase points per scouted match.">Teleop</th>
+                    <th class="has-tip" data-tip-title="Endgame Success %" data-tip-desc="Percentage of scouted matches with a successful climb/endgame.">End%</th>
+                    <th class="has-tip" data-tip-title="Combined 2-Bot OPR" data-tip-desc="Captain OPR plus candidate OPR — quick estimate of alliance scoring power.">2-Bot OPR</th>
+                    <th class="has-tip" data-tip-title="Partner Fit Score" data-tip-desc="Complementary alliance fit ranked relative to all candidates in this event." data-tip-scale="1">Fit</th>
                     <th class="left">Tier / Notes</th>
                     <th class="center">Actions</th>
                   </tr>
@@ -279,11 +279,11 @@
               <div>
                 <strong style="font-size:1em;">Sync an FRC Event</strong>
                 <div style="font-size:0.84em; color:var(--ink-muted); margin-top:2px;">
-                  Pulls schedules, scores, OPR/DPR/CCWM, predictions, and YouTube videos into local SQLite.
+                  Pulls schedules, scores, OPR/DPR/CCWM, predictions, and FIRST YouTube videos from The Blue Alliance &amp; Statbotics.
                 </div>
               </div>
               <div class="toolbar-group">
-                <input type="text" class="field-input mono" id="quick-event-key" value="2026casnv" placeholder="Event key" style="width:125px;">
+                <input type="text" class="field-input mono" id="quick-event-key" value="2026casnv" placeholder="Event key or TBA URL" style="width:165px;">
                 <input type="number" class="field-input mono" id="quick-my-team" placeholder="Team # (opt)" style="width:110px;">
                 <button class="btn btn-primary" id="quick-sync-btn">Sync Event</button>
               </div>
@@ -306,7 +306,7 @@
               </div>
 
               <div class="toolbar-group">
-                <label class="field-label" title="Simulate Day 1 night cutoff for Day 2 predictions">
+                <label class="field-label" data-tip-title="Day 1 Night Cutoff" data-tip-desc="Recomputes predictions using only matches up to this cutoff so you can test Day 2 accuracy.">
                   Day 1 Cutoff
                   <select class="field-select" id="day1-cutoff-select" aria-label="Day 1 Cutoff">
                     <option value="0">Off (Final)</option>
@@ -329,10 +329,10 @@
                     <th class="left">Match</th>
                     <th class="left">Red Alliance</th>
                     <th class="left">Blue Alliance</th>
-                    <th class="center">Official Score</th>
-                    <th class="left">Prediction</th>
-                    <th class="left">Scouted</th>
-                    <th class="center">Prep / Video</th>
+                    <th class="center has-tip" data-tip-title="Official Score" data-tip-desc="Final alliance score recorded by FIRST / The Blue Alliance.">Score</th>
+                    <th class="left has-tip" data-tip-title="Win Prediction" data-tip-desc="Predicted winner and score from Statbotics EPA or our OPR model.">Prediction</th>
+                    <th class="left has-tip" data-tip-title="Scouted Entries" data-tip-desc="Click to expand our scouters' notes and raw .txt files for this match.">Scouted</th>
+                    <th class="center has-tip" data-tip-title="Prep &amp; Video" data-tip-desc="Open 3v3 Matchup, watch video in-app, or jump straight to YouTube.">Prep / Video</th>
                   </tr>
                 </thead>
                 <tbody></tbody>
@@ -581,6 +581,13 @@
             <input type="password" class="field-input mono" id="sync-tba-key" autocomplete="off" placeholder="Optional X-TBA-Auth-Key">
           </label>
         </div>
+        <div class="event-preset-row" id="sync-past-presets">
+          <span class="event-preset-lbl">Past TBA Events:</span>
+          <button type="button" class="event-chip" data-event-preset="2026casnv">2026casnv</button>
+          <button type="button" class="event-chip" data-event-preset="2025casj">2025casj</button>
+          <button type="button" class="event-chip" data-event-preset="2025gal">2025gal</button>
+          <button type="button" class="event-chip" data-event-preset="2024casj">2024casj</button>
+        </div>
         <div class="toolbar-group" style="margin-top:8px; justify-content:space-between;">
           <div class="toolbar-group">
             <button type="submit" class="btn btn-primary" id="sync-event-btn">Sync Event</button>
@@ -646,6 +653,8 @@
     </div>
   </div>
 
+  <div class="col-tooltip" id="col-tooltip" role="tooltip" aria-hidden="true"></div>
+  <div class="context-menu" id="row-context-menu" role="menu" aria-hidden="true"></div>
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 
   <!-- Vendored Chart.js -->

@@ -43,21 +43,25 @@ export function fmtSmart(value) {
 
 export function pctBandClass(percentile) {
   const p = Number(percentile);
-  if (!Number.isFinite(p)) return "pct-2";
-  if (p >= 80) return "pct-4";
-  if (p >= 60) return "pct-3";
-  if (p >= 40) return "pct-2";
-  if (p >= 20) return "pct-1";
-  return "pct-0";
+  if (!Number.isFinite(p)) return "pct-mid";
+  if (p >= 70) return "pct-high";
+  if (p >= 30) return "pct-mid";
+  return "pct-low";
+}
+
+export function pctBandLabel(percentile) {
+  const p = Number(percentile);
+  if (!Number.isFinite(p)) return "Middle";
+  if (p >= 70) return `Top ${Math.max(1, 100 - Math.round(p))}% (${Math.round(p)}th %ile)`;
+  if (p >= 30) return `Middle (${Math.round(p)}th %ile)`;
+  return `Bottom ${Math.max(1, Math.round(p))}% (${Math.round(p)}th %ile)`;
 }
 
 export function pctColorHex(percentile) {
   const p = Number(percentile);
-  if (p >= 80) return "#0F7B5F";
-  if (p >= 60) return "#2E9A74";
-  if (p >= 40) return "#7E838C";
-  if (p >= 20) return "#D47A4C";
-  return "#C42B1C";
+  if (p >= 70) return "#2EB88A";
+  if (p >= 30) return "#EAB308";
+  return "#F05D4E";
 }
 
 export function showToast(message, isError = false) {

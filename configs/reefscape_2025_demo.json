@@ -77,13 +77,9 @@
   "primaryMetric": "total_points",
   "primaryEnumField": "endgame",
   "presets": {
-    "all_numbers": {
-      "label": "All Numbers",
-      "columns": [
-        "total_points", "auto_points", "teleop_points", "endgame_points",
-        "auto_coral", "tele_coral", "coral_l4", "coral_l3", "coral_l2", "coral_l1",
-        "net", "processor", "mobility", "endgame"
-      ]
+    "overview": {
+      "label": "Overview",
+      "columns": ["total_points", "auto_points", "teleop_points", "endgame_points", "total_coral", "total_algae", "endgame"]
     },
     "auto": {
       "label": "Auto",
@@ -96,6 +92,14 @@
     "endgame": {
       "label": "Endgame & Roles",
       "columns": ["endgame_points", "endgame", "defending", "groundpickup", "feeder", "removecoral"]
+    },
+    "all_numbers": {
+      "label": "All",
+      "columns": [
+        "total_points", "auto_points", "teleop_points", "endgame_points",
+        "auto_coral", "tele_coral", "coral_l4", "coral_l3", "coral_l2", "coral_l1",
+        "net", "processor", "mobility", "endgame"
+      ]
     }
   },
   "defaultCompareCharts": ["total_points", "auto_coral", "tele_coral", "coral_l4", "net", "endgame"],
