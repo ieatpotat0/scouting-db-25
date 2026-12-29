@@ -4,19 +4,23 @@ Minimal FRC scouting dashboard built for projectors and alliance selection meeti
 
 Pre-loaded with an anonymized **2026 REBUILT** demo dataset (`Teams 111–147`) and driven by `game_config.json` so any season's scoring fields can be swapped in without code changes.
 
-## Screenshots
+![FRC Scouting Dashboard Showcase](docs/media/showcase.gif)
 
-| Dashboard (Dark Default · Overview & Hover Definitions) | Team Breakdown (Charts, Pit Notes & Video Links) |
-|---|---|
-| ![Dashboard](docs/screenshots/01_dashboard.png) | ![Team Breakdown](docs/screenshots/02_team_breakdown.png) |
+<sub>[Watch full 720p showcase video with audio (MP4)](docs/media/showcase.mp4)</sub>
 
-| 3v3 Matchup & Phase Breakdown | Alliance Partner Finder (Any Captain) |
-|---|---|
-| ![3v3 Matchup](docs/screenshots/03_matchup_3v3.png) | ![Partner Finder](docs/screenshots/04_partner_finder.png) |
+## Live Previews
 
-| In-App YouTube Match Video & Official Breakdown | Live Pick List & Strike Filter |
+| Dashboard (Hover Definitions, 3-Band Percentiles & FLIP Sort) | Team Breakdown (`⌘K` Quick Jump, Sparkline & Steppers) |
 |---|---|
-| ![Match Video](docs/screenshots/05_match_video.png) | ![Dark Pick List](docs/screenshots/06_dark_picklist.png) |
+| ![Dashboard](docs/media/01_dashboard.gif) | ![Team Breakdown](docs/media/02_team_breakdown.gif) |
+
+| 3v3 Matchup & Animated Phase Breakdown | Alliance Partner Finder (`1st Pick` / `2nd Pick` Fit) |
+|---|---|
+| ![3v3 Matchup](docs/media/03_matchup_3v3.gif) | ![Partner Finder](docs/media/04_partner_finder.gif) |
+
+| In-App FIRST YouTube Match Video & Official Breakdown | Live Pick List, Strike & One-Click Undo |
+|---|---|
+| ![Match Video](docs/media/05_match_video.gif) | ![Pick List Workflow](docs/media/06_picklist_workflow.gif) |
 
 ## Views & Interactions
 
