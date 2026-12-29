@@ -58,15 +58,22 @@
   --row-py: 7px;
   --row-px: 8px;
   --header-h: 48px;
-  --radius-xs: 2px;
-  --radius-sm: 4px;
+  --radius-xs: 5px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
 
   --bg-canvas: #F3F2EE;
   --bg-surface: #FFFFFF;
   --bg-subtle: #EAE8E0;
   --bg-hover: #F6F5F0;
   --bg-selected: #E8F0FC;
-  --bg-backdrop: rgba(17, 19, 21, 0.45);
+  --bg-backdrop: rgba(17, 19, 21, 0.36);
+
+  --glass-topbar: rgba(255, 255, 255, 0.84);
+  --glass-bg: rgba(255, 255, 255, 0.88);
+  --glass-border: rgba(20, 20, 19, 0.14);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --glass-shadow: 0 20px 54px rgba(20, 20, 19, 0.18), 0 4px 14px rgba(20, 20, 19, 0.08);
 
   --border: #CFCBC0;
   --border-subtle: #E3E0D7;
@@ -110,21 +117,27 @@
   --chart-series-5: #2D3748;
   --chart-series-6: #9F2B68;
 
-  --shadow-md: 0 10px 28px rgba(20, 20, 19, 0.16);
+  --shadow-md: 0 14px 36px rgba(20, 20, 19, 0.16);
 }
 
 /* High-contrast Dark theme (Default) for projectors and strategy rooms */
 [data-theme="dark"] {
-  --bg-canvas: #0E1116;
-  --bg-surface: #151921;
-  --bg-subtle: #1D222C;
-  --bg-hover: #212733;
+  --bg-canvas: #0B0E14;
+  --bg-surface: #131720;
+  --bg-subtle: #1A202B;
+  --bg-hover: #202735;
   --bg-selected: #162844;
-  --bg-backdrop: rgba(0, 0, 0, 0.68);
+  --bg-backdrop: rgba(4, 6, 10, 0.62);
 
-  --border: #2D3542;
-  --border-subtle: #222833;
-  --border-strong: #4A5465;
+  --glass-topbar: rgba(19, 23, 32, 0.82);
+  --glass-bg: rgba(24, 29, 40, 0.86);
+  --glass-border: rgba(255, 255, 255, 0.13);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --glass-shadow: 0 24px 64px rgba(0, 0, 0, 0.66), 0 6px 18px rgba(0, 0, 0, 0.42);
+
+  --border: #272F3E;
+  --border-subtle: #1E2430;
+  --border-strong: #465064;
 
   --ink: #F2F4F7;
   --ink-secondary: #C5CDD8;
@@ -132,18 +145,18 @@
 
   --accent: #4C9AFF;
   --accent-hover: #74B0FF;
-  --accent-soft: #182C4A;
+  --accent-soft: rgba(76, 154, 255, 0.15);
 
   --red: #F05D4E;
-  --red-soft: #3D1C1A;
+  --red-soft: rgba(240, 93, 78, 0.16);
   --blue: #5299FF;
-  --blue-soft: #162947;
+  --blue-soft: rgba(82, 153, 255, 0.16);
   --green: #2EB88A;
-  --green-soft: #123328;
+  --green-soft: rgba(46, 184, 138, 0.15);
   --amber: #EAB308;
-  --amber-soft: #352A0D;
+  --amber-soft: rgba(234, 179, 8, 0.14);
   --danger: #F05D4E;
-  --danger-soft: #3D1C1A;
+  --danger-soft: rgba(240, 93, 78, 0.16);
 
   /* Restrained 3-band percentile scale in dark mode */
   --pct-high-bg: rgba(46, 184, 138, 0.14);
@@ -153,10 +166,10 @@
   --pct-low-bg: rgba(240, 93, 78, 0.13);
   --pct-low-fg: #FCA5A5;
 
-  --chart-grid: #272E3A;
+  --chart-grid: #232A36;
   --chart-axis: #C5CDD8;
   --chart-ref: #8B95A3;
-  --chart-surface: #151921;
+  --chart-surface: #131720;
   --chart-series-1: #4C9AFF;
   --chart-series-2: #F05D4E;
   --chart-series-3: #2EB88A;
@@ -164,16 +177,16 @@
   --chart-series-5: #CBD5E1;
   --chart-series-6: #E56AA3;
 
-  --shadow-md: 0 12px 36px rgba(0, 0, 0, 0.58);
+  --shadow-md: 0 18px 48px rgba(0, 0, 0, 0.6);
 }
 
 /* Motion & interaction tokens */
 :root {
-  --ease-out: cubic-bezier(0.2, 0, 0, 1);
-  --t-fast: 120ms;
-  --t-med: 180ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-fast: 140ms;
+  --t-med: 220ms;
   --rank-col-w: 40px;
-  --pick-dock-w: 340px;
+  --pick-dock-w: 332px;
   --btn-primary-fg: #FFFFFF;
   --my-team-bg: rgba(178, 98, 0, 0.075);
   --my-team-sticky-bg: #FAF5EB;
@@ -181,9 +194,9 @@
 }
 
 [data-theme="dark"] {
-  --btn-primary-fg: #0D141F;
+  --btn-primary-fg: #0B121C;
   --my-team-bg: rgba(240, 160, 32, 0.11);
-  --my-team-sticky-bg: #26221B;
+  --my-team-sticky-bg: #221E17;
   --my-team-border: #F0A020;
 }
 

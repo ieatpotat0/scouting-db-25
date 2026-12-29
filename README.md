@@ -24,15 +24,15 @@ Pre-loaded with an anonymized **2026 REBUILT** demo dataset (`Teams 111–147`) 
 
 ## Views & Interactions
 
-- **Dashboard**: Clean **Overview** table (`Rank`, `OPR/EPA`, `Matches`, `Total`, `Auto`, `Teleop`, `Endgame`, `Fuel`, `Tower`) with sticky headers, smooth row-reorder animations, phase tabs (`Auto`, `Teleop`, `Tower & Roles`, `All`), and stat modes (`Avg`, `Med`, `Last 3`, `Max`, `Min`, `Total`).
-  - **Hover Definitions**: Hover any column header, stat button, or shaded cell to see its definition and event-relative percentile.
+- **Dashboard**: Clean **Overview** table (`Rank`, `OPR/EPA`, `Matches`, `Total`, `Auto`, `Teleop`, `Endgame`, `Fuel`, `Tower`) with sticky headers, smooth FLIP row-reorder animations, phase tabs (`Auto`, `Teleop`, `Tower & Roles`, `All`), and stat modes (`Avg`, `Med`, `Last 3`, `Max`).
+  - **Hover Definitions**: Hover any column header, stat pill, or shaded cell to see its definition and event-relative percentile.
   - **Event-Relative Shading**: Calm 3-band percentile color coding on key score columns only — **Green** (top 30%), **Yellow** (middle 40%), **Red** (bottom 30%) relative to the current competition.
-  - **Right-Click Menu & Quick Jump**: Right-click any team or match row for instant actions, or press `Cmd/Ctrl+K` to jump to any team, match video (`Q12`), or action.
+  - **Right-Click Context Panel & Quick Jump**: Right-click any team row, match row, alliance badge, compare chip, or pick list item for an instant frosted panel (inline `S / A / B / C / DNP` tier picker, breakdown, compare, highlight, strike, match video/prep), or press `Cmd/Ctrl+K` to jump anywhere.
 - **Team Breakdown**: Inline score sparkline, clickable per-match phase bars, `‹` / `›` team stepping (`[` / `]`), pit notes, tags, and tiers.
 - **Compare**: Multi-graph side-by-side comparison (`Compare Teams`), plus `Matchup & Synergy` for 3v3 alliance breakdowns and `1st Pick / 2nd Pick` partner rankings.
-- **Matches**: Official match log with Day 1 cutoff predictions, in-place expandable scouted cards, 1-click `Prep`, embedded in-app YouTube playback (`▶ Watch`) with `‹ Prev` / `Next ›` match stepping (`←` / `→`), direct YouTube links (`YT ↗`), and a raw `.txt` / export preview viewer.
+- **Matches**: Official match log with Day 1 cutoff predictions, in-place expandable scouted cards, hover-revealed `Prep`, embedded in-app YouTube playback (`▶ Watch`) with `‹ Prev` / `Next ›` match stepping (`←` / `→`), and a unified `Exports` / raw `.txt` viewer.
 - **Sync & Data**: Sync any live or past competition by event key, TBA/Statbotics URL, or 1-click **Past TBA Events** presets (`2026casnv`, `2025casj`, `2025gal`, `2024casj`), plus drag-and-drop `.txt`/`.csv`/`.json` uploads.
-- **Pick List (`L`) & Settings (`C`)**: Docked drag-and-drop pick list with inline editable notes, `Strike` + `Hide struck teams` with **Undo** toasts, Dark/Light toggle (`T`), 5 accent colors, `Compact / Standard / Big Text` density, outlier exclusion, and custom fit weights.
+- **Pick List (`L`) & Settings (`C`)**: Docked drag-and-drop pick list with inline editable notes, `Strike` + `Hide struck teams` with **Undo** toasts, `⋯` list actions menu, Dark/Light toggle (`T`), 5 accent colors, `Compact / Standard / Big Text` density, outlier exclusion, and custom fit weights.
 
 ## Quick Start
 

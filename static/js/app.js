@@ -433,40 +433,122 @@ function initTooltips() {
   window.addEventListener("scroll", hideTooltip, true);
 }
 
-// Right-click row context menu (hidden until invoked)
+// Frosted macOS-style right-click context panel
+let ctxMenuFocusIdx = -1;
+
 function closeRowContextMenu() {
   const menu = document.getElementById("row-context-menu");
   if (!menu) return;
+  ctxMenuFocusIdx = -1;
   menu.classList.remove("open");
   menu.setAttribute("aria-hidden", "true");
   menu.innerHTML = "";
 }
 
-function openRowContextMenu(event, heading, items) {
-  event.preventDefault();
+async function quickSetTeamTier(teamnum, tierVal) {
+  const t = teamByNum(teamnum);
+  const off = officialTeamByNum(teamnum);
+  const saved = teamMetaByNum(teamnum);
+  const curNick = t?.nickname || saved?.nickname || off?.nickname || "";
+  const curTags = t?.tags?.length ? t.tags : (saved?.tags || []);
+  const curNotes = t?.pitNotes || saved?.pitNotes || "";
+  const nextTier = (t?.tier || saved?.tier || "") === tierVal ? "" : tierVal;
+  try {
+    await apiFetch(`/api/teams/${teamnum}/meta`, {
+      method: "PUT",
+      body: { nickname: curNick, tier: nextTier, tags: curTags, pitNotes: curNotes },
+    });
+    showToast(nextTier ? `Team ${teamnum} set to Tier ${nextTier}` : `Cleared tier for Team ${teamnum}`);
+    await refreshAll();
+  } catch (err) {
+    showToast(`Failed to update tier: ${err.message}`, true);
+  }
+}
+
+async function quickSetMyTeam(teamnum) {
+  const clearing = Boolean(state.myTeam && Number(state.myTeam) === Number(teamnum));
+  try {
+    await apiFetch("/api/settings/my_team", { method: "POST", body: { myTeam: clearing ? "" : String(teamnum) } });
+    state.myTeam = clearing ? null : Number(teamnum);
+    state.matchData = null;
+    state.synergyData = null;
+    if (!clearing) state.synergyCaptain = Number(teamnum);
+    syncCustomizeControls();
+    renderHeader();
+    renderPickDock();
+    renderActiveView();
+    showToast(clearing ? "Cleared highlighted team" : `Highlighted Team ${teamnum}`);
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+function openRowContextMenu(event, heading, items, opts = {}) {
+  if (event?.preventDefault) event.preventDefault();
   hideTooltip();
   const menu = document.getElementById("row-context-menu");
   if (!menu) return;
-  let html = heading ? `<div class="context-menu-head">${esc(heading)}</div>` : "";
+  ctxMenuFocusIdx = -1;
+
+  let html = "";
+  if (heading || opts.subtitle) {
+    html += `<div class="context-menu-head">
+      ${heading ? `<div class="ctx-head-title">${esc(heading)}</div>` : ""}
+      ${opts.subtitle ? `<div class="ctx-head-sub">${esc(opts.subtitle)}</div>` : ""}
+    </div>`;
+  }
+
+  if (opts.tierTeam != null) {
+    const tn = Number(opts.tierTeam);
+    const tm = teamByNum(tn) || teamMetaByNum(tn);
+    const curTier = tm?.tier || "";
+    const tiers = ["S", "A", "B", "C", "DNP"];
+    html += `<div class="ctx-tier-bar">
+      <span class="ctx-tier-lbl">Tier</span>
+      <div class="ctx-tier-pills">
+        ${tiers.map((tr) => `<button type="button" class="ctx-tier-pill${curTier === tr ? " active" : ""}" data-ctx-tier="${tr}" title="Set Tier ${tr}">${tr}</button>`).join("")}
+      </div>
+    </div>`;
+  }
+
   items.forEach((it, idx) => {
     if (it.sep) {
       html += `<div class="context-menu-sep"></div>`;
     } else if (it.href) {
-      html += `<a class="context-menu-item" href="${esc(it.href)}" target="_blank" rel="noopener noreferrer" data-ctx-idx="${idx}">${esc(it.label)}</a>`;
+      html += `<a class="context-menu-item" href="${esc(it.href)}" target="_blank" rel="noopener noreferrer" data-ctx-idx="${idx}"><span>${esc(it.label)}</span>${it.hint ? `<span class="ctx-hint">${esc(it.hint)}</span>` : ""}</a>`;
     } else {
-      html += `<button type="button" class="context-menu-item${it.danger ? " danger" : ""}" data-ctx-idx="${idx}">${esc(it.label)}</button>`;
+      html += `<button type="button" class="context-menu-item${it.danger ? " danger" : ""}" data-ctx-idx="${idx}"><span>${esc(it.label)}</span>${it.hint ? `<span class="ctx-hint">${esc(it.hint)}</span>` : ""}</button>`;
     }
   });
+
   menu.innerHTML = html;
   menu.classList.add("open");
   menu.setAttribute("aria-hidden", "false");
 
-  const mw = menu.offsetWidth || 200;
-  const mh = menu.offsetHeight || 140;
-  const left = Math.max(8, Math.min(window.innerWidth - mw - 8, event.clientX));
-  const top = Math.max(8, Math.min(window.innerHeight - mh - 8, event.clientY));
+  const mw = menu.offsetWidth || 240;
+  const mh = menu.offsetHeight || 200;
+  let rawX = event?.clientX ?? 20;
+  let rawY = event?.clientY ?? 20;
+  if (opts.anchorRect) {
+    rawX = opts.anchorRect.right - mw;
+    rawY = opts.anchorRect.bottom + 6;
+  }
+  const left = Math.max(8, Math.min(window.innerWidth - mw - 8, rawX));
+  const top = Math.max(8, Math.min(window.innerHeight - mh - 8, rawY));
   menu.style.left = `${Math.round(left)}px`;
   menu.style.top = `${Math.round(top)}px`;
+
+  if (opts.tierTeam != null) {
+    const tn = Number(opts.tierTeam);
+    menu.querySelectorAll("[data-ctx-tier]").forEach((btn) => {
+      btn.onclick = (ev) => {
+        ev.stopPropagation();
+        const tierVal = btn.dataset.ctxTier;
+        closeRowContextMenu();
+        quickSetTeamTier(tn, tierVal);
+      };
+    });
+  }
 
   menu.querySelectorAll("[data-ctx-idx]").forEach((node) => {
     const spec = items[Number(node.dataset.ctxIdx)];
@@ -474,6 +556,80 @@ function openRowContextMenu(event, heading, items) {
       closeRowContextMenu();
       if (spec?.action) spec.action();
     };
+  });
+}
+
+function openTeamContextMenu(event, teamnum, extra = {}) {
+  const tn = Number(teamnum);
+  const t = teamByNum(tn);
+  const off = officialTeamByNum(tn);
+  const struckSet = getStruckTeamSet();
+  const inCmp = state.compareTeams.includes(tn);
+  const isStruck = struckSet.has(tn);
+  const isMy = Boolean(state.myTeam && Number(state.myTeam) === tn);
+  const pl = activePickList();
+  const pickPos = pl ? (pl.items || []).findIndex((it) => Number(it.teamnum) === tn) : -1;
+
+  const subBits = [];
+  if (off?.officialRank) subBits.push(`#${off.officialRank}`);
+  if (t) subBits.push(`Avg ${fmtNum(t.primaryMean)}`);
+  const rv = officialRatingValue(off);
+  if (rv !== null) subBits.push(`OPR ${fmtNum(rv, 1)}`);
+  if (t) subBits.push(`${t.activeMatches}m`);
+
+  const items = [];
+  items.push({ label: "Open Team Breakdown", hint: "↵", action: () => openTeamBreakdown(tn) });
+
+  if (extra.onMoveTop) {
+    items.push({ label: "Move to #1 (Top)", hint: "↑", action: extra.onMoveTop });
+  }
+  if (extra.onEditNote) {
+    items.push({ label: "Edit Pick Note", action: extra.onEditNote });
+  }
+
+  if (t) {
+    items.push({
+      label: inCmp ? "Remove from Compare" : "Add to Compare",
+      hint: inCmp ? "In" : "+",
+      action: () => toggleCompareTeam(tn),
+    });
+  }
+  if (!extra.inPickDock) {
+    items.push({
+      label: pickPos >= 0 ? `In Pick List (#${pickPos + 1})` : "Add to Pick List",
+      hint: pickPos >= 0 ? "✓" : "L",
+      action: () => {
+        if (pickPos >= 0) {
+          state.pickDockOpen = true;
+          localStorage.setItem("sc_pick_dock", "open");
+          applyDisplayPrefs();
+        } else {
+          addTeamToActivePickList(tn);
+        }
+      },
+    });
+  }
+
+  items.push({
+    label: isMy ? "Clear Team Highlight" : "Highlight as My Team",
+    hint: isMy ? "★" : "M",
+    action: () => quickSetMyTeam(tn),
+  });
+
+  items.push({ sep: true });
+  items.push({
+    label: isStruck ? "Restore Team (Unstrike)" : "Strike Team (Picked)",
+    danger: !isStruck,
+    action: () => toggleTeamStrike(tn),
+  });
+
+  if (extra.onRemovePick) {
+    items.push({ label: "Remove from Pick List", danger: true, action: extra.onRemovePick });
+  }
+
+  openRowContextMenu(event, `Team ${tn}`, items, {
+    subtitle: subBits.join(" · ") || (off?.nickname || ""),
+    tierTeam: tn,
   });
 }
 
@@ -526,7 +682,13 @@ function applyDisplayPrefs() {
   document.documentElement.dataset.density = state.density === "compact" ? "compact" : "normal";
   document.documentElement.dataset.projector = isProj ? "on" : "off";
 
-  document.getElementById("toggle-theme-btn").textContent = state.theme === "dark" ? "Light" : "Dark";
+  const themeBtn = document.getElementById("toggle-theme-btn");
+  if (themeBtn) {
+    const isDark = state.theme === "dark";
+    themeBtn.textContent = isDark ? "☀" : "☾";
+    themeBtn.title = isDark ? "Switch to Light Theme (T)" : "Switch to Dark Theme (T)";
+    themeBtn.setAttribute("aria-label", themeBtn.title);
+  }
   document.getElementById("pick-dock").classList.toggle("open", state.pickDockOpen);
   document.getElementById("toggle-picklist-btn").classList.toggle("btn-active", state.pickDockOpen);
   document.getElementById("open-customize-btn").classList.toggle("btn-toggled", state.customizeOpen);
@@ -665,7 +827,8 @@ function renderHeader() {
   subEl.title = state.event ? `${seasonName} · ${state.event.name}` : seasonName;
 
   document.getElementById("nav-compare-count").textContent = String(state.compareTeams.length);
-  document.getElementById("dash-cmp-num").textContent = String(state.compareTeams.length);
+  const dashCmp = document.getElementById("dash-cmp-num");
+  if (dashCmp) dashCmp.textContent = String(state.compareTeams.length);
   const matchCount = state.event ? state.event.matchCount : (state.overview?.kpis?.recordCount || 0);
   document.getElementById("nav-matches-count").textContent = String(matchCount);
   const pl = activePickList();
@@ -1050,7 +1213,7 @@ function renderDashboardTableView(animateFlip = false) {
         <td class="mono">${t.activeMatches}</td>
         ${cells}
         <td class="center"><input type="checkbox" class="cmp-check" data-toggle-cmp="${t.teamnum}" ${isCmp ? "checked" : ""} ${!t.hasScouted ? "disabled" : ""} aria-label="Compare team ${t.teamnum}"></td>
-        <td class="center"><button class="btn btn-icon" data-add-pick="${t.teamnum}" title="Add Team ${t.teamnum} to Pick List">+</button></td>
+        <td class="center"><button class="btn btn-icon row-reveal" data-add-pick="${t.teamnum}" title="Add Team ${t.teamnum} to Pick List">+</button></td>
       </tr>`;
     }).join("");
   };
@@ -1069,22 +1232,7 @@ function renderDashboardTableView(animateFlip = false) {
   });
   tbody.querySelectorAll("tr[data-team-row]").forEach((tr) => {
     tr.addEventListener("contextmenu", (e) => {
-      const tn = Number(tr.dataset.teamRow);
-      const inCmp = state.compareTeams.includes(tn);
-      const isStruck = struckSet.has(tn);
-      const hasSc = Boolean(teamByNum(tn));
-      const items = [
-        { label: "Open Team Breakdown", action: () => openTeamBreakdown(tn) },
-      ];
-      if (hasSc) {
-        items.push({ label: inCmp ? "Remove from Compare" : "Add to Compare", action: () => toggleCompareTeam(tn) });
-      }
-      items.push(
-        { label: "Add to Pick List", action: () => addTeamToActivePickList(tn) },
-        { sep: true },
-        { label: isStruck ? "Unstrike Team" : "Strike Team (Picked)", danger: !isStruck, action: () => toggleTeamStrike(tn) },
-      );
-      openRowContextMenu(e, `Team ${tn}`, items);
+      openTeamContextMenu(e, Number(tr.dataset.teamRow));
     });
   });
 }
@@ -1493,6 +1641,12 @@ function renderCompareView() {
 
   document.querySelectorAll("[data-rm-cmp]").forEach((b) => { b.onclick = () => toggleCompareTeam(Number(b.dataset.rmCmp)); });
   document.querySelectorAll("#compare-chips [data-open-team]").forEach((b) => { b.onclick = () => openTeamBreakdown(Number(b.dataset.openTeam)); });
+  document.querySelectorAll("#compare-chips .team-chip").forEach((chip) => {
+    chip.addEventListener("contextmenu", (e) => {
+      const btn = chip.querySelector("[data-open-team]");
+      if (btn) openTeamContextMenu(e, Number(btn.dataset.openTeam));
+    });
+  });
 
   const addSel = document.getElementById("compare-add-select");
   addSel.innerHTML = `<option value="">+ Add team…</option>` +
@@ -2018,8 +2172,8 @@ function renderSynergyTable(animateFlip = false) {
         <td class="pct-cell ${pctBandClass(fitPct)}" data-tip-title="Team ${c.teamnum} · Partner Fit" data-tip-desc="${pctBandLabel(fitPct)} among candidates (Fit ${fmtNum(c.synergyScore, 0)})">${fmtNum(c.synergyScore, 0)}</td>
         <td class="left" style="font-size:0.8em; color:var(--ink-secondary); max-width:200px; overflow:hidden; text-overflow:ellipsis;" title="${esc(noteText)}">${esc(truncName(noteText, 34))}</td>
         <td class="center"><div class="action-group">
-          ${c.scoutMatches > 0 && captainNum && teamByNum(captainNum) ? `<button class="btn btn-sm" data-syn-vs="${c.teamnum}" title="Compare with Team ${captainNum}">Cmp</button>` : ""}
-          <button class="btn btn-icon" data-syn-pick="${c.teamnum}" title="Add Team ${c.teamnum} to Pick List">+</button>
+          ${c.scoutMatches > 0 && captainNum && teamByNum(captainNum) ? `<button class="btn btn-sm row-reveal-soft" data-syn-vs="${c.teamnum}" title="Compare with Team ${captainNum}">Cmp</button>` : ""}
+          <button class="btn btn-icon row-reveal" data-syn-pick="${c.teamnum}" title="Add Team ${c.teamnum} to Pick List">+</button>
         </div></td>
       </tr>`;
     }).join("") + moreRow;
@@ -2051,14 +2205,7 @@ function renderSynergyTable(animateFlip = false) {
   });
   tbody.querySelectorAll("tr[data-syn-row]").forEach((tr) => {
     tr.addEventListener("contextmenu", (e) => {
-      const tn = Number(tr.dataset.synRow);
-      const isStruck = struckSet.has(tn);
-      openRowContextMenu(e, `Team ${tn}`, [
-        { label: "Open Team Breakdown", action: () => openTeamBreakdown(tn) },
-        { label: "Add to Pick List", action: () => addTeamToActivePickList(tn) },
-        { sep: true },
-        { label: isStruck ? "Unstrike Team" : "Strike Team (Picked)", danger: !isStruck, action: () => toggleTeamStrike(tn) },
-      ]);
+      openTeamContextMenu(e, Number(tr.dataset.synRow));
     });
   });
 }
@@ -2326,19 +2473,19 @@ function renderMatchLogContent() {
     const videoBtn = m.hasVideo
       ? `<button class="btn btn-sm btn-watch" data-watch-match="${esc(m.matchKey)}" data-tip-title="Watch In-App" data-tip-desc="Play official FIRST YouTube video beside score breakdown & scouted notes.">▶ Watch</button>`
       : `<button class="btn btn-sm" data-watch-match="${esc(m.matchKey)}" data-tip-title="Match Details" data-tip-desc="View official score breakdown & scouted notes.">Details</button>`;
-    const ytBtn = m.hasVideo
-      ? `<a class="btn btn-sm btn-yt" href="${esc(ytHref)}" target="_blank" rel="noopener noreferrer" data-tip-title="Open on YouTube" data-tip-desc="Jump straight to this match's official YouTube video in a new tab.">YT ↗</a>`
-      : "";
-    const prepBtn = `<button class="btn btn-sm" data-prep-match="${esc(m.matchKey)}" data-tip-title="3v3 Strategy Prep" data-tip-desc="Load these 6 robots into the 3v3 Matchup simulator.">Prep</button>`;
+    const prepBtn = `<button class="btn btn-sm row-reveal-soft" data-prep-match="${esc(m.matchKey)}" data-tip-title="3v3 Strategy Prep" data-tip-desc="Load these 6 robots into the 3v3 Matchup simulator.">Prep</button>`;
+    const scoreSub = showActual
+      ? `Red ${m.redScore} – Blue ${m.blueScore}`
+      : (m.predRedWinProb != null ? `Pred: ${m.predRedWinProb >= 50 ? "Red" : "Blue"} ${Math.round(m.predRedWinProb >= 50 ? m.predRedWinProb : 100 - m.predRedWinProb)}%` : "Upcoming");
 
-    const mainRow = `<tr class="${hasMy ? "is-my-team-row" : ""}" data-match-row="${esc(m.matchKey)}" data-match-label="${esc(m.label)}" data-match-yt="${esc(ytHref)}" data-match-hasvid="${m.hasVideo ? "1" : "0"}">
+    const mainRow = `<tr class="${hasMy ? "is-my-team-row" : ""}" data-match-row="${esc(m.matchKey)}" data-match-label="${esc(m.label)}" data-match-sub="${esc(scoreSub)}" data-match-yt="${esc(ytHref)}" data-match-hasvid="${m.hasVideo ? "1" : "0"}">
       <td class="left mono" style="font-weight:700;">${esc(m.label)}</td>
       <td>${renderAlliance(m.redTeams, "red", scoutedSet)}</td>
       <td>${renderAlliance(m.blueTeams, "blue", scoutedSet)}</td>
       <td class="center">${scoreHtml}</td>
       <td>${predHtml}</td>
       <td>${scoutCell}</td>
-      <td class="center"><div class="action-group">${prepBtn}${videoBtn}${ytBtn}</div></td>
+      <td class="center"><div class="action-group">${prepBtn}${videoBtn}</div></td>
     </tr>`;
 
     if (!isExpanded || m.scoutedCount === 0) return mainRow;
@@ -2346,39 +2493,54 @@ function renderMatchLogContent() {
   }).join("");
 
   wireExpandRowEvents(tbody);
+  const toggleMatchRowExpand = (mk, tr) => {
+    const caret = tr?.querySelector("[data-expand-caret]");
+    const existingNext = tr?.nextElementSibling;
+    if (state.expandedMatchKeys.has(mk)) {
+      state.expandedMatchKeys.delete(mk);
+      if (existingNext?.classList.contains("match-expand-row")) existingNext.remove();
+      if (caret) caret.textContent = "▾";
+    } else {
+      const mObj = filteredByKey.get(mk);
+      if (!mObj || mObj.scoutedCount === 0) return;
+      state.expandedMatchKeys.add(mk);
+      tr.insertAdjacentHTML("afterend", buildMatchExpandRowHtml(mObj));
+      if (tr.nextElementSibling) wireExpandRowEvents(tr.nextElementSibling);
+      if (caret) caret.textContent = "▴";
+    }
+  };
   tbody.querySelectorAll("[data-toggle-expand]").forEach((b) => {
-    b.onclick = () => {
-      const k = b.dataset.toggleExpand;
-      const tr = b.closest("tr");
-      const caret = b.querySelector("[data-expand-caret]");
-      const existingNext = tr?.nextElementSibling;
-      if (state.expandedMatchKeys.has(k)) {
-        state.expandedMatchKeys.delete(k);
-        if (existingNext?.classList.contains("match-expand-row")) existingNext.remove();
-        if (caret) caret.textContent = "▾";
-      } else {
-        const mObj = filteredByKey.get(k);
-        if (!mObj || mObj.scoutedCount === 0) return;
-        state.expandedMatchKeys.add(k);
-        tr.insertAdjacentHTML("afterend", buildMatchExpandRowHtml(mObj));
-        if (tr.nextElementSibling) wireExpandRowEvents(tr.nextElementSibling);
-        if (caret) caret.textContent = "▴";
-      }
-    };
+    b.onclick = () => toggleMatchRowExpand(b.dataset.toggleExpand, b.closest("tr"));
+  });
+  tbody.querySelectorAll(".alliance-team-btn[data-open-team]").forEach((btn) => {
+    btn.addEventListener("contextmenu", (e) => {
+      e.stopPropagation();
+      openTeamContextMenu(e, Number(btn.dataset.openTeam));
+    });
   });
   tbody.querySelectorAll("tr[data-match-row]").forEach((tr) => {
     tr.addEventListener("contextmenu", (e) => {
       const mk = tr.dataset.matchRow;
       const lbl = tr.dataset.matchLabel || mk;
+      const sub = tr.dataset.matchSub || "";
       const yt = tr.dataset.matchYt;
+      const mObj = filteredByKey.get(mk);
       const items = [
-        { label: "▶ Watch Video & Breakdown", action: () => openMatchVideoModal(mk) },
-        { label: "Open 3v3 Matchup Prep", action: () => openStrategyForMatch(mk) },
+        { label: "Watch Video & Breakdown", hint: "▶", action: () => openMatchVideoModal(mk) },
+        { label: "3v3 Matchup Prep", hint: "VS", action: () => openStrategyForMatch(mk) },
       ];
-      if (tr.dataset.matchHasvid === "1" && yt) {
-        items.push({ sep: true }, { label: "Open Video on YouTube ↗", href: yt });
+      if (mObj && mObj.scoutedCount > 0) {
+        const exp = state.expandedMatchKeys.has(mk);
+        items.push({
+          label: exp ? "Collapse Scouted Notes" : `Expand Scouted Notes (${mObj.scoutedCount})`,
+          hint: exp ? "▴" : "▾",
+          action: () => toggleMatchRowExpand(mk, tr),
+        });
       }
-      openRowContextMenu(e, lbl, items);
+      if (tr.dataset.matchHasvid === "1" && yt) {
+        items.push({ sep: true }, { label: "Open Video on YouTube", hint: "↗", href: yt });
+      }
+      openRowContextMenu(e, lbl, items, { subtitle: sub });
     });
   });
 }
@@ -2848,7 +3010,8 @@ function renderPickDock() {
   const active = activePickList();
   const listEl = document.getElementById("pick-dock-list");
   const prevScrollTop = listEl.scrollTop;
-  document.getElementById("pick-rename-input").value = active ? active.name : "";
+  const renameInput = document.getElementById("pick-rename-input");
+  if (renameInput) renameInput.value = active ? active.name : "";
   document.getElementById("pick-hide-picked").checked = state.hidePicked;
 
   if (!active) {
@@ -2875,7 +3038,7 @@ function renderPickDock() {
       const customNote = (item.note || "").trim();
       const fallbackNote = t?.pitNotes || tm?.pitNotes || (t?.tags?.length ? t.tags.join(", ") : "");
       const displayNote = customNote || fallbackNote;
-      return `<div class="pick-item${item.picked ? " is-picked" : ""}" draggable="true" data-idx="${idx}">
+      return `<div class="pick-item${item.picked ? " is-picked" : ""}" draggable="true" data-idx="${idx}" data-pick-team="${item.teamnum}">
         <span class="pick-rank">${idx + 1}</span>
         <span class="drag-grip" title="Drag to reorder">⋮⋮</span>
         <div class="pick-item-info">
@@ -2884,10 +3047,10 @@ function renderPickDock() {
           <button type="button" class="pick-note-btn${displayNote ? "" : " empty"}" data-edit-note="${idx}" title="${esc(displayNote || "Click to add note")}">${esc(displayNote || "+ note")}</button>
         </div>
         <div style="display:flex; gap:3px; align-items:center;">
-          <button class="btn btn-icon" data-up="${idx}" ${idx === 0 ? "disabled" : ""} title="Move up">↑</button>
-          <button class="btn btn-icon" data-dn="${idx}" ${idx === active.items.length - 1 ? "disabled" : ""} title="Move down">↓</button>
+          <button class="btn btn-icon row-reveal-soft" data-up="${idx}" ${idx === 0 ? "disabled" : ""} title="Move up">↑</button>
+          <button class="btn btn-icon row-reveal-soft" data-dn="${idx}" ${idx === active.items.length - 1 ? "disabled" : ""} title="Move down">↓</button>
           <button class="btn btn-sm${item.picked ? " btn-toggled" : ""}" data-strike="${idx}" title="Mark as picked">${item.picked ? "Picked" : "Strike"}</button>
-          <button class="btn btn-icon" data-rm="${idx}" title="Remove">×</button>
+          <button class="btn btn-icon row-reveal-soft" data-rm="${idx}" title="Remove">×</button>
         </div>
       </div>`;
     }).join("");
@@ -2898,7 +3061,76 @@ function renderPickDock() {
   const clearDropHints = () => {
     listEl.querySelectorAll(".pick-item").forEach((r) => r.classList.remove("drag-over-top", "drag-over-bottom"));
   };
+  const startInlineNoteEdit = (i) => {
+    const btn = listEl.querySelector(`[data-edit-note="${i}"]`);
+    const curItem = active.items[i];
+    if (!btn || !curItem) return;
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "pick-note-inline";
+    input.value = curItem.note || "";
+    input.placeholder = "Pick note…";
+    btn.replaceWith(input);
+    input.focus();
+    input.select();
+    let done = false;
+    const commit = async () => {
+      if (done) return;
+      done = true;
+      const val = input.value.trim();
+      if (val === (curItem.note || "")) {
+        renderPickDock();
+        return;
+      }
+      const copy = active.items.map((it, idx) => (idx === i ? { ...it, note: val } : it));
+      try {
+        await savePickItems(active, copy);
+      } catch (err) {
+        showToast(err.message, true);
+        renderPickDock();
+      }
+    };
+    input.onblur = commit;
+    input.onkeydown = (ev) => {
+      if (ev.key === "Enter") { ev.preventDefault(); commit(); }
+      else if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); done = true; renderPickDock(); }
+    };
+  };
+  const removePickAt = async (i) => {
+    const prevItems = active.items.map((it) => ({ ...it }));
+    const tn = prevItems[i]?.teamnum;
+    const copy = prevItems.filter((_, idx) => idx !== i);
+    try {
+      await savePickItems(active, copy);
+      showToast(`Removed Team ${tn} from ${active.name}`, {
+        actionLabel: "Undo",
+        duration: 5000,
+        onAction: async () => {
+          try { await savePickItems(active, prevItems); } catch (err) { showToast(err.message, true); }
+        },
+      });
+    } catch (err) { showToast(err.message, true); }
+  };
+
   listEl.querySelectorAll(".pick-item").forEach((row) => {
+    row.addEventListener("contextmenu", (e) => {
+      const i = Number(row.dataset.idx);
+      const tn = Number(row.dataset.pickTeam);
+      openTeamContextMenu(e, tn, {
+        inPickDock: true,
+        onMoveTop: i > 0 ? async () => {
+          const copy = [...active.items];
+          const [moved] = copy.splice(i, 1);
+          copy.unshift(moved);
+          try {
+            await savePickItems(active, copy);
+            showToast(`Moved Team ${tn} to #1`);
+          } catch (err) { showToast(err.message, true); }
+        } : null,
+        onEditNote: () => startInlineNoteEdit(i),
+        onRemovePick: () => removePickAt(i),
+      });
+    });
     row.addEventListener("dragstart", (e) => {
       if (e.target.closest?.("input, button")) {
         e.preventDefault();
@@ -2952,41 +3184,7 @@ function renderPickDock() {
   });
 
   listEl.querySelectorAll("[data-edit-note]").forEach((btn) => {
-    btn.onclick = () => {
-      const i = Number(btn.dataset.editNote);
-      const curItem = active.items[i];
-      if (!curItem) return;
-      const input = document.createElement("input");
-      input.type = "text";
-      input.className = "pick-note-inline";
-      input.value = curItem.note || "";
-      input.placeholder = "Pick note…";
-      btn.replaceWith(input);
-      input.focus();
-      input.select();
-      let done = false;
-      const commit = async () => {
-        if (done) return;
-        done = true;
-        const val = input.value.trim();
-        if (val === (curItem.note || "")) {
-          renderPickDock();
-          return;
-        }
-        const copy = active.items.map((it, idx) => (idx === i ? { ...it, note: val } : it));
-        try {
-          await savePickItems(active, copy);
-        } catch (err) {
-          showToast(err.message, true);
-          renderPickDock();
-        }
-      };
-      input.onblur = commit;
-      input.onkeydown = (ev) => {
-        if (ev.key === "Enter") { ev.preventDefault(); commit(); }
-        else if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); done = true; renderPickDock(); }
-      };
-    };
+    btn.onclick = () => startInlineNoteEdit(Number(btn.dataset.editNote));
   });
 
   listEl.querySelectorAll("[data-open-team]").forEach((b) => { b.onclick = () => openTeamBreakdown(Number(b.dataset.openTeam)); });
@@ -3025,22 +3223,7 @@ function renderPickDock() {
     };
   });
   listEl.querySelectorAll("[data-rm]").forEach((b) => {
-    b.onclick = async () => {
-      const i = Number(b.dataset.rm);
-      const prevItems = active.items.map((it) => ({ ...it }));
-      const tn = prevItems[i]?.teamnum;
-      const copy = prevItems.filter((_, idx) => idx !== i);
-      try {
-        await savePickItems(active, copy);
-        showToast(`Removed Team ${tn} from ${active.name}`, {
-          actionLabel: "Undo",
-          duration: 5000,
-          onAction: async () => {
-            try { await savePickItems(active, prevItems); } catch (err) { showToast(err.message, true); }
-          },
-        });
-      } catch (err) { showToast(err.message, true); }
-    };
+    b.onclick = () => removePickAt(Number(b.dataset.rm));
   });
 
   listEl.scrollTop = prevScrollTop;
@@ -3641,7 +3824,8 @@ function bindEvents() {
     e.currentTarget.classList.toggle("btn-toggled", state.heat);
     renderDashboardTableView();
   };
-  document.getElementById("dash-go-compare-btn").onclick = () => switchView("compare");
+  const dashGoCmp = document.getElementById("dash-go-compare-btn");
+  if (dashGoCmp) dashGoCmp.onclick = () => switchView("compare");
   document.getElementById("team-back-btn").onclick = () => { state.activeTeam = null; renderDashboardTableView(); };
 
   // Compare and matchup controls
@@ -3761,9 +3945,12 @@ function bindEvents() {
   document.getElementById("quick-event-key").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); triggerQuickSync(); } };
   document.getElementById("quick-my-team").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); triggerQuickSync(); } };
 
-  document.getElementById("preview-export-txt-btn").onclick = () => openExportPreviewModal("records_txt");
-  document.getElementById("preview-export-csv-btn").onclick = () => openExportPreviewModal("teams_csv");
-  document.getElementById("pick-preview-txt-btn").onclick = () => openExportPreviewModal("pick_lists_txt");
+  const prevExportTxt = document.getElementById("preview-export-txt-btn");
+  if (prevExportTxt) prevExportTxt.onclick = () => openExportPreviewModal("records_txt");
+  const prevExportCsv = document.getElementById("preview-export-csv-btn");
+  if (prevExportCsv) prevExportCsv.onclick = () => openExportPreviewModal("teams_csv");
+  const pickPrevTxt = document.getElementById("pick-preview-txt-btn");
+  if (pickPrevTxt) pickPrevTxt.onclick = () => openExportPreviewModal("pick_lists_txt");
   document.getElementById("modal-preview-exports-btn").onclick = () => {
     closeUploadModal();
     openExportPreviewModal("records_txt");
@@ -3774,6 +3961,54 @@ function bindEvents() {
   document.getElementById("raw-group-by").onchange = (e) => { state.rawGroupBy = e.target.value; renderRawTable(); };
 
   // Pick list controls
+  const openRenamePickListModal = () => {
+    const pl = activePickList();
+    if (!pl) return;
+    openConfirmModal({
+      title: "Rename Pick List",
+      message: `Enter a new name for "${pl.name}":`,
+      confirmLabel: "Rename",
+      confirmClass: "btn-primary",
+      extraHtml: `<input type="text" class="field-input" id="rename-pl-modal-input" value="${esc(pl.name)}" style="width:100%;">`,
+      onConfirm: async () => {
+        const val = (document.getElementById("rename-pl-modal-input")?.value || "").trim();
+        if (!val || val === pl.name) return;
+        const res = await apiFetch(`/api/pick_lists/${pl.id}`, { method: "PUT", body: { name: val } });
+        const idx = state.pickLists.findIndex((l) => l.id === pl.id);
+        if (idx >= 0) state.pickLists[idx] = res.pickList;
+        renderPickDock();
+        showToast(`Renamed to "${val}"`);
+      },
+    });
+    setTimeout(() => {
+      const inp = document.getElementById("rename-pl-modal-input");
+      if (inp) {
+        inp.focus();
+        inp.select();
+        inp.onkeydown = (ev) => {
+          if (ev.key === "Enter") { ev.preventDefault(); document.getElementById("modal-confirm-btn")?.click(); }
+        };
+      }
+    }, 30);
+  };
+  const openDeletePickListModal = () => {
+    const pl = activePickList();
+    if (!pl) return;
+    openConfirmModal({
+      title: "Delete Pick List",
+      message: `Delete "${pl.name}" and its ${pl.items.length} team(s)?`,
+      confirmLabel: "Delete",
+      onConfirm: async () => {
+        await apiFetch(`/api/pick_lists/${pl.id}`, { method: "DELETE" });
+        state.pickLists = state.pickLists.filter((l) => l.id !== pl.id);
+        state.activePickListId = state.pickLists[0]?.id || null;
+        renderHeader();
+        renderPickDock();
+        showToast("Deleted pick list");
+      },
+    });
+  };
+
   document.getElementById("pick-new-btn").onclick = async () => {
     try {
       const res = await apiFetch("/api/pick_lists", { method: "POST", body: { name: `Pick List ${state.pickLists.length + 1}` } });
@@ -3786,18 +4021,40 @@ function bindEvents() {
       showToast(err.message, true);
     }
   };
-  document.getElementById("pick-rename-input").onchange = async (e) => {
-    const pl = activePickList();
-    if (!pl) return;
-    try {
-      const res = await apiFetch(`/api/pick_lists/${pl.id}`, { method: "PUT", body: { name: e.target.value } });
-      const idx = state.pickLists.findIndex((l) => l.id === pl.id);
-      if (idx >= 0) state.pickLists[idx] = res.pickList;
-      renderPickDock();
-    } catch (err) {
-      showToast(err.message, true);
-    }
-  };
+  const pickMoreBtn = document.getElementById("pick-more-btn");
+  if (pickMoreBtn) {
+    pickMoreBtn.onclick = (e) => {
+      const pl = activePickList();
+      const rect = pickMoreBtn.getBoundingClientRect();
+      const items = [];
+      if (pl) {
+        items.push({ label: "Rename Pick List…", action: openRenamePickListModal });
+      }
+      items.push(
+        { label: "View pick_lists.txt", hint: "TXT", action: () => openExportPreviewModal("pick_lists_txt") },
+        { label: "Download pick_lists.txt", hint: "↓", href: "/api/export/pick_lists.txt" },
+      );
+      if (pl) {
+        items.push({ sep: true }, { label: "Delete Pick List", danger: true, action: openDeletePickListModal });
+      }
+      openRowContextMenu(e, pl ? pl.name : "Pick Lists", items, { anchorRect: rect });
+    };
+  }
+  const pickRenameIn = document.getElementById("pick-rename-input");
+  if (pickRenameIn) {
+    pickRenameIn.onchange = async (e) => {
+      const pl = activePickList();
+      if (!pl) return;
+      try {
+        const res = await apiFetch(`/api/pick_lists/${pl.id}`, { method: "PUT", body: { name: e.target.value } });
+        const idx = state.pickLists.findIndex((l) => l.id === pl.id);
+        if (idx >= 0) state.pickLists[idx] = res.pickList;
+        renderPickDock();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    };
+  }
   document.getElementById("pick-seed-btn").onclick = async () => {
     const pl = activePickList();
     if (!pl) {
@@ -3822,23 +4079,8 @@ function bindEvents() {
       showToast(err.message, true);
     }
   };
-  document.getElementById("pick-del-btn").onclick = () => {
-    const pl = activePickList();
-    if (!pl) return;
-    openConfirmModal({
-      title: "Delete Pick List",
-      message: `Delete "${pl.name}" and its ${pl.items.length} team(s)?`,
-      confirmLabel: "Delete",
-      onConfirm: async () => {
-        await apiFetch(`/api/pick_lists/${pl.id}`, { method: "DELETE" });
-        state.pickLists = state.pickLists.filter((l) => l.id !== pl.id);
-        state.activePickListId = state.pickLists[0]?.id || null;
-        renderHeader();
-        renderPickDock();
-        showToast("Deleted pick list");
-      },
-    });
-  };
+  const pickDelBtn = document.getElementById("pick-del-btn");
+  if (pickDelBtn) pickDelBtn.onclick = openDeletePickListModal;
   document.getElementById("pool-search").oninput = () => {
     renderPickPool(activePickList());
   };
@@ -3982,6 +4224,24 @@ function bindShortcuts() {
       if (state.customizeOpen) { closeCustomizeDrawer(); return; }
       if (document.getElementById("point-popover")?.classList.contains("open")) { closePointPopover(); return; }
       return;
+    }
+
+    // Keyboard navigation inside open frosted right-click panel
+    const ctxMenu = document.getElementById("row-context-menu");
+    if (ctxMenu && ctxMenu.classList.contains("open")) {
+      const ctxItems = Array.from(ctxMenu.querySelectorAll(".context-menu-item"));
+      if (ctxItems.length > 0 && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+        e.preventDefault();
+        if (ctxMenuFocusIdx < 0) ctxMenuFocusIdx = e.key === "ArrowDown" ? 0 : ctxItems.length - 1;
+        else ctxMenuFocusIdx = (ctxMenuFocusIdx + (e.key === "ArrowDown" ? 1 : -1) + ctxItems.length) % ctxItems.length;
+        ctxItems.forEach((el, idx) => el.classList.toggle("ctx-focus", idx === ctxMenuFocusIdx));
+        return;
+      }
+      if (e.key === "Enter" && ctxMenuFocusIdx >= 0 && ctxItems[ctxMenuFocusIdx]) {
+        e.preventDefault();
+        ctxItems[ctxMenuFocusIdx].click();
+        return;
+      }
     }
 
     // Never intercept OS/browser modifier combos (Cmd/Ctrl+C/F/L/P/T, Alt+...)

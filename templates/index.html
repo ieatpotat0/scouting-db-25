@@ -34,7 +34,7 @@
       </button>
       <button class="btn" id="open-upload-btn" title="Sync FRC Event API and upload files">Sync &amp; Data</button>
       <button class="btn" id="open-customize-btn" title="Settings (C)">Settings</button>
-      <button class="btn" id="toggle-theme-btn" title="Light / Dark theme (T)">Light</button>
+      <button class="btn btn-icon-md" id="toggle-theme-btn" title="Switch theme (T)" aria-label="Switch theme">☀</button>
     </div>
   </header>
 
@@ -53,8 +53,6 @@
                 <button class="seg-btn" data-stat="median" data-tip-title="Median" data-tip-desc="Middle match score — ignores single-match spikes or breakdowns.">Med</button>
                 <button class="seg-btn" data-stat="last3Mean" data-tip-title="Last 3 Matches" data-tip-desc="Average of a robot's 3 most recent matches to spot late-event improvement.">Last 3</button>
                 <button class="seg-btn" data-stat="max" data-tip-title="Ceiling (Max)" data-tip-desc="Highest single-match score recorded for each robot.">Max</button>
-                <button class="seg-btn" data-stat="min" data-tip-title="Floor (Min)" data-tip-desc="Lowest single-match score recorded for each robot.">Min</button>
-                <button class="seg-btn" data-stat="sum" data-tip-title="Season / Event Total" data-tip-desc="Sum of points across all scouted matches.">Total</button>
               </div>
               <div class="segmented" id="dash-scope-tabs" style="display:none;" role="tablist" aria-label="Team list scope">
                 <button class="seg-btn active" data-scope="scouted" data-tip-title="Scouted Teams" data-tip-desc="Only teams with at least one uploaded scouting report.">Scouted</button>
@@ -63,7 +61,7 @@
             </div>
 
             <div class="toolbar-group">
-              <input type="text" class="field-input" id="dash-search" placeholder="Search team / note (/)" style="width:165px;">
+              <input type="text" class="field-input" id="dash-search" placeholder="Search team / note (/)" style="width:170px;">
               <label class="field-label" data-tip-title="Minimum Matches" data-tip-desc="Hide teams with fewer than this many scouted matches.">
                 Min M
                 <select class="field-select" id="dash-min-matches" aria-label="Minimum matches">
@@ -74,7 +72,6 @@
                 </select>
               </label>
               <button class="btn btn-toggled" id="dash-heat-btn" data-tip-title="Percentile Shading" data-tip-desc="Highlights key score columns relative to this event's distribution." data-tip-scale="1">Color</button>
-              <button class="btn btn-primary" id="dash-go-compare-btn">Compare (<span id="dash-cmp-num">0</span>)</button>
             </div>
           </div>
 
@@ -270,8 +267,7 @@
           </div>
 
           <div class="toolbar-group">
-            <button class="btn btn-sm" id="preview-export-txt-btn">View .txt</button>
-            <button class="btn btn-sm" id="preview-export-csv-btn">View .csv</button>
+            <button class="btn btn-sm" id="preview-export-txt-btn" title="Inspect raw .txt, .csv, and pick list exports">Exports</button>
           </div>
         </div>
 
@@ -380,20 +376,17 @@
       <div class="pick-dock-head">
         <div class="pick-dock-row">
           <select class="field-select" id="pick-list-select" style="flex:1; font-weight:700;" aria-label="Active pick list"></select>
-          <button class="btn btn-sm" id="pick-new-btn">+ New</button>
-          <button class="btn btn-icon" id="pick-close-btn" title="Close Pick List">×</button>
+          <button class="btn btn-sm" id="pick-new-btn" title="Create new pick list">+ New</button>
+          <button class="btn btn-icon" id="pick-more-btn" title="More pick list actions" aria-label="Pick list actions">⋯</button>
+          <button class="btn btn-icon" id="pick-close-btn" title="Close Pick List (L)" aria-label="Close Pick List">×</button>
         </div>
-        <div class="pick-dock-row">
-          <input type="text" class="field-input" id="pick-rename-input" placeholder="Rename list…" style="flex:1; height:26px; font-size:0.8em;" aria-label="Rename active pick list">
+        <div class="pick-dock-row" style="justify-content:space-between;">
+          <label class="pick-hide-bar">
+            <input type="checkbox" id="pick-hide-picked">
+            <span>Hide struck teams</span>
+          </label>
           <button class="btn btn-sm" id="pick-seed-btn" title="Auto-fill sorted by Total Avg">Auto-Rank</button>
-          <button class="btn btn-sm" id="pick-preview-txt-btn" title="View exported pick_lists.txt">View</button>
-          <a class="btn btn-sm" href="/api/export/pick_lists.txt" title="Download pick_lists.txt">TXT</a>
-          <button class="btn btn-sm btn-danger" id="pick-del-btn" title="Delete active pick list">Del</button>
         </div>
-        <label class="pick-hide-bar">
-          <input type="checkbox" id="pick-hide-picked">
-          <span>Hide struck teams on Dashboard &amp; Partner Finder</span>
-        </label>
       </div>
 
       <div class="pick-dock-list" id="pick-dock-list"></div>

@@ -114,13 +114,14 @@ export function closeConfirmModal() {
   if (activeConfirmCleanup) activeConfirmCleanup(true);
 }
 
-export function openConfirmModal({ title, message, confirmLabel = "Confirm", extraHtml = "", onConfirm, onCancel }) {
+export function openConfirmModal({ title, message, confirmLabel = "Confirm", confirmClass = "btn-danger", extraHtml = "", onConfirm, onCancel }) {
   const backdrop = document.getElementById("confirm-modal");
   document.getElementById("modal-title").textContent = title || "Confirm";
   document.getElementById("modal-message").textContent = message || "";
   document.getElementById("modal-extra").innerHTML = extraHtml;
   const confirmBtn = document.getElementById("modal-confirm-btn");
   const cancelBtn = document.getElementById("modal-cancel-btn");
+  confirmBtn.className = `btn ${confirmClass}`;
   confirmBtn.textContent = confirmLabel;
   backdrop.classList.add("open");
 
