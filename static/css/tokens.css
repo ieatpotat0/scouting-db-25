@@ -172,13 +172,18 @@
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
   --t-fast: 120ms;
   --t-med: 180ms;
+  --rank-col-w: 40px;
+  --pick-dock-w: 340px;
   --btn-primary-fg: #FFFFFF;
   --my-team-bg: rgba(178, 98, 0, 0.075);
+  --my-team-sticky-bg: #FAF5EB;
   --my-team-border: #C26D00;
 }
 
 [data-theme="dark"] {
+  --btn-primary-fg: #0D141F;
   --my-team-bg: rgba(240, 160, 32, 0.11);
+  --my-team-sticky-bg: #26221B;
   --my-team-border: #F0A020;
 }
 
@@ -237,6 +242,7 @@ html[data-theme="dark"][data-accent="graphite"] {
   --row-py: 4.5px;
   --row-px: 6px;
   --header-h: 44px;
+  --rank-col-w: 36px;
 }
 
 /* Projector Big-Text Mode (P) */
@@ -245,5 +251,7 @@ html[data-theme="dark"][data-accent="graphite"] {
   --row-py: 9px;
   --row-px: 10px;
   --header-h: 54px;
+  --rank-col-w: 48px;
+  --pick-dock-w: 380px;
 }
 

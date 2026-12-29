@@ -1,6 +1,7 @@
-import { apiFetch, esc, fmtNum, openConfirmModal, pctBandClass, pctBandLabel, showToast } from "./api.js";
+import { apiFetch, closeConfirmModal, esc, fmtNum, openConfirmModal, pctBandClass, pctBandLabel, showToast } from "./api.js";
 import {
   POINT_STYLES,
+  destroyChart,
   destroyChartsByPrefix,
   getThemeTokens,
   renderCompareEnumBar,
@@ -35,6 +36,78 @@ function loadSavedWeights() {
   return { ...WEIGHT_PRESETS.balanced };
 }
 
+function prefersReducedMotion() {
+  return window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches || false;
+}
+
+// GPU-only FLIP animation for table row reordering (sort / stat mode / partner fit)
+function animateTableFlip(tbody, keyAttr, renderFn) {
+  if (!tbody || prefersReducedMotion()) {
+    renderFn();
+    return;
+  }
+  const prevTop = new Map();
+  tbody.querySelectorAll(`tr[${keyAttr}]`).forEach((tr) => {
+    prevTop.set(tr.getAttribute(keyAttr), tr.getBoundingClientRect().top);
+  });
+  renderFn();
+  if (prevTop.size === 0 || prevTop.size > 64) return;
+
+  const moved = [];
+  tbody.querySelectorAll(`tr[${keyAttr}]`).forEach((tr) => {
+    const oldY = prevTop.get(tr.getAttribute(keyAttr));
+    if (oldY === undefined) return;
+    const dy = oldY - tr.getBoundingClientRect().top;
+    if (Math.abs(dy) >= 2 && Math.abs(dy) <= 900) {
+      tr.style.transition = "none";
+      tr.style.transform = `translate3d(0, ${Math.round(dy)}px, 0)`;
+      moved.push(tr);
+    }
+  });
+  if (!moved.length) return;
+
+  void tbody.offsetHeight;
+  requestAnimationFrame(() => {
+    moved.forEach((tr) => {
+      tr.style.transition = "transform 240ms cubic-bezier(0.2, 0, 0, 1)";
+      tr.style.transform = "";
+      const cleanup = () => {
+        tr.style.transition = "";
+        tr.style.transform = "";
+      };
+      tr.addEventListener("transitionend", cleanup, { once: true });
+      setTimeout(cleanup, 280);
+    });
+  });
+}
+
+// Compact inline SVG sparkline (48x16) for Team Breakdown Avg Pts KPI
+function buildSparklineSvg(scores) {
+  if (!scores || scores.length < 2) return "";
+  const w = 52;
+  const h = 16;
+  const pad = 2;
+  const min = Math.min(...scores, 0);
+  const max = Math.max(...scores, 1);
+  const span = Math.max(1, max - min);
+  const pts = scores.map((v, i) => {
+    const x = pad + (i / (scores.length - 1)) * (w - pad * 2);
+    const y = h - pad - ((v - min) / span) * (h - pad * 2);
+    return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), v };
+  });
+  const poly = pts.map((p) => `${p.x},${p.y}`).join(" ");
+  const zeroDots = pts
+    .filter((p) => p.v <= 0)
+    .map((p) => `<circle cx="${p.x}" cy="${p.y}" r="1.9" fill="var(--danger)"/>`)
+    .join("");
+  const last = pts[pts.length - 1];
+  return `<svg class="kpi-spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
+    <polyline fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" points="${poly}"/>
+    ${zeroDots}
+    <circle cx="${last.x}" cy="${last.y}" r="1.8" fill="var(--accent)"/>
+  </svg>`;
+}
+
 const state = {
   view: "dashboard",
   config: null,
@@ -42,6 +115,7 @@ const state = {
   overview: null,
   pickLists: [],
   rawRecords: [],
+  teamMeta: {},
 
   // Official event state
   event: null,
@@ -73,11 +147,14 @@ const state = {
   minMatches: 1,
   sortKey: "total_points",
   sortDir: "desc",
+  dashFilteredTeams: [],
+  dashFocusIdx: -1,
 
   // Compare and matchup state
   compareSubtab: "teams",
   compareTeams: [],
   compareCharts: [],
+  compareChartSig: "",
   strategyMatchKey: "",
   strategyRed: [],
   strategyBlue: [],
@@ -85,6 +162,7 @@ const state = {
   synergyCaptain: null,
   synergyMode: "first",
   synergyHidePicked: localStorage.getItem("sc_hide_picked") === "1",
+  synergyShowAll: false,
   synergyData: null,
 
   // Matches and raw files state
@@ -95,6 +173,7 @@ const state = {
   day1Cutoff: 0,
   revealActual: false,
   expandedMatchKeys: new Set(),
+  activeVideoMatchKey: null,
 
   rawSearch: "",
   rawGroupBy: "none",
@@ -103,6 +182,11 @@ const state = {
 
   // Pick list state
   activePickListId: null,
+
+  // Command palette state
+  cmdOpen: false,
+  cmdIndex: 0,
+  cmdItems: [],
 };
 
 function catalogByKey(key) {
@@ -117,6 +201,11 @@ function teamByNum(num) {
 function officialTeamByNum(num) {
   if (!num) return null;
   return state.officialTeams?.[String(num)] || null;
+}
+
+function teamMetaByNum(num) {
+  if (!num) return null;
+  return state.teamMeta?.[String(num)] || null;
 }
 
 function officialRatingValue(off) {
@@ -274,7 +363,7 @@ function matchYoutubeHref(matchKey, videoKey) {
   return `/api/event/match/${encodeURIComponent(matchKey)}/youtube`;
 }
 
-// Floating instant hover tooltip for column headers, controls, and percentile cells
+// Floating hover tooltip for column headers, controls, and percentile cells
 let activeTipTarget = null;
 
 function positionTooltip(target) {
@@ -338,7 +427,7 @@ function initTooltips() {
   });
   document.addEventListener("focusin", (e) => {
     const t = e.target.closest?.("[data-tip-title], [data-tip-desc]");
-    if (t) showTooltipFor(t);
+    if (t && e.target.matches?.(":focus-visible")) showTooltipFor(t);
   });
   document.addEventListener("focusout", () => hideTooltip());
   window.addEventListener("scroll", hideTooltip, true);
@@ -391,14 +480,33 @@ function openRowContextMenu(event, heading, items) {
 async function toggleTeamStrike(teamnum) {
   const active = activePickList();
   if (!active) return;
-  const existingIdx = (active.items || []).findIndex((it) => Number(it.teamnum) === Number(teamnum));
+  const prevItems = (active.items || []).map((it) => ({ ...it }));
+  const existingIdx = prevItems.findIndex((it) => Number(it.teamnum) === Number(teamnum));
+  let nextItems;
+  let msg;
   if (existingIdx >= 0) {
-    const copy = active.items.map((it, idx) => (idx === existingIdx ? { ...it, picked: !it.picked } : it));
-    await savePickItems(active, copy);
-    showToast(copy[existingIdx].picked ? `Struck Team ${teamnum}` : `Restored Team ${teamnum}`);
+    nextItems = prevItems.map((it, idx) => (idx === existingIdx ? { ...it, picked: !it.picked } : it));
+    msg = nextItems[existingIdx].picked ? `Struck Team ${teamnum}` : `Restored Team ${teamnum}`;
   } else {
-    await savePickItems(active, [...(active.items || []), { teamnum: Number(teamnum), picked: true, note: "" }]);
-    showToast(`Added & struck Team ${teamnum}`);
+    nextItems = [...prevItems, { teamnum: Number(teamnum), picked: true, note: "" }];
+    msg = `Added & struck Team ${teamnum}`;
+  }
+  try {
+    await savePickItems(active, nextItems);
+    showToast(msg, {
+      actionLabel: "Undo",
+      duration: 5000,
+      onAction: async () => {
+        try {
+          await savePickItems(active, prevItems);
+          showToast(`Undid strike change for Team ${teamnum}`);
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      },
+    });
+  } catch (err) {
+    showToast(err.message, true);
   }
 }
 
@@ -447,6 +555,8 @@ function syncCustomizeControls() {
   document.getElementById("cust-show-fit").checked = state.showCustomFit;
   const outN = state.overview?.kpis?.outlierCount || 0;
   document.getElementById("cust-outlier-count").textContent = outN ? `(${outN})` : "";
+  const csvLink = document.getElementById("export-teams-csv-link");
+  if (csvLink) csvLink.href = `/api/export/teams.csv${state.excludeOutliers ? "?exclude_outliers=1" : ""}`;
 
   ["auto", "tele", "end", "opr"].forEach((id) => {
     const key = id === "tele" ? "teleop" : id === "end" ? "endgame" : id;
@@ -464,6 +574,7 @@ async function bootstrap() {
     state.templates = data.templates || [];
     state.overview = data.overview;
     state.pickLists = data.pickLists || [];
+    state.teamMeta = data.teamMeta || {};
     state.event = data.event || null;
     state.officialTeams = data.officialTeams || {};
     state.qualMatchMap = data.qualMatchMap || {};
@@ -480,16 +591,30 @@ async function bootstrap() {
 }
 
 async function refreshAll() {
+  const prevEventKey = state.event?.eventKey || null;
   const qs = state.excludeOutliers ? "?exclude_outliers=1" : "";
   const data = await apiFetch(`/api/overview${qs}`);
   state.overview = data.overview;
   state.pickLists = data.pickLists || [];
+  state.teamMeta = data.teamMeta || state.teamMeta || {};
   state.event = data.event || null;
   state.officialTeams = data.officialTeams || {};
   state.qualMatchMap = data.qualMatchMap || {};
   state.myTeam = data.myTeam || null;
   state.matchData = null;
   state.synergyData = null;
+  state.compareChartSig = "";
+
+  const nextEventKey = state.event?.eventKey || null;
+  if (prevEventKey !== nextEventKey) {
+    state.strategyMatchKey = "";
+    state.strategyRed = [];
+    state.strategyBlue = [];
+    state.synergyCaptain = null;
+    state.expandedMatchKeys.clear();
+    state.activeVideoMatchKey = null;
+    state.dashScope = "scouted";
+  }
 
   if (state.activeTeam !== null && !teamByNum(state.activeTeam) && !officialTeamByNum(state.activeTeam)) {
     state.activeTeam = null;
@@ -595,12 +720,13 @@ function buildDashboardRows() {
   const byNum = new Map(scouted.map((t) => [t.teamnum, { ...t, hasScouted: true }]));
   Object.values(state.officialTeams || {}).forEach((off) => {
     if (!byNum.has(off.teamnum)) {
+      const tm = teamMetaByNum(off.teamnum);
       byNum.set(off.teamnum, {
         teamnum: off.teamnum,
-        nickname: off.nickname || "",
-        tier: "",
-        tags: [],
-        pitNotes: "",
+        nickname: tm?.nickname || off.nickname || "",
+        tier: tm?.tier || "",
+        tags: tm?.tags || [],
+        pitNotes: tm?.pitNotes || "",
         activeMatches: 0,
         primaryMean: 0,
         primaryMax: 0,
@@ -619,8 +745,9 @@ function buildDashboardRows() {
   return Array.from(byNum.values());
 }
 
-function renderDashboardTableView() {
+function renderDashboardTableView(animateFlip = false) {
   destroyChartsByPrefix("team_");
+  hideTooltip();
   document.getElementById("dashboard-all-pane").style.display = "";
   document.getElementById("dashboard-team-pane").style.display = "none";
 
@@ -680,6 +807,8 @@ function renderDashboardTableView() {
   scopeWrap.querySelectorAll(".seg-btn").forEach((b) => {
     b.classList.toggle("active", b.dataset.scope === state.dashScope);
   });
+  const minMatchesSel = document.getElementById("dash-min-matches");
+  if (minMatchesSel) minMatchesSel.disabled = hasEvent && state.dashScope === "event";
 
   const presets = state.config.presets || {};
   const presetEl = document.getElementById("preset-tabs");
@@ -696,6 +825,28 @@ function renderDashboardTableView() {
   document.querySelectorAll("#stat-mode-tabs .seg-btn").forEach((b) => {
     b.classList.toggle("active", b.dataset.stat === state.statMode);
   });
+
+  const colKeys = presets[state.preset]?.columns || [state.config.primaryMetric];
+  const primaryKey = state.config.primaryMetric;
+  const isDetailedPreset = state.preset === "all_numbers";
+  const showCeilingFloor = isDetailedPreset && colKeys.includes(primaryKey) && state.statMode !== "max" && state.statMode !== "min";
+
+  // Reset sortKey if its column is no longer visible
+  const validSortKeys = new Set(["teamnum", "matches", ...colKeys]);
+  if (showApi) {
+    validSortKeys.add("__rank");
+    validSortKeys.add("__opr");
+    if (isDetailedPreset) validSortKeys.add("__ccwm");
+  }
+  if (state.showCustomFit) validSortKeys.add("__fit");
+  if (showCeilingFloor) {
+    validSortKeys.add("__max");
+    validSortKeys.add("__min");
+  }
+  if (!validSortKeys.has(state.sortKey)) {
+    state.sortKey = colKeys.includes(primaryKey) ? primaryKey : (colKeys[0] || "teamnum");
+    state.sortDir = state.sortKey === "teamnum" ? "asc" : "desc";
+  }
 
   const q = state.search.trim().toLowerCase();
   const rows = buildDashboardRows();
@@ -727,10 +878,9 @@ function renderDashboardTableView() {
     return state.sortDir === "asc" ? (av - bv || a.teamnum - b.teamnum) : (bv - av || a.teamnum - b.teamnum);
   });
 
-  const colKeys = presets[state.preset]?.columns || [state.config.primaryMetric];
-  const primaryKey = state.config.primaryMetric;
-  const isDetailedPreset = state.preset === "all_numbers";
-  const showCeilingFloor = isDetailedPreset && colKeys.includes(primaryKey) && state.statMode !== "max" && state.statMode !== "min";
+  state.dashFilteredTeams = sorted.map((t) => t.teamnum);
+  if (state.dashFocusIdx >= sorted.length) state.dashFocusIdx = sorted.length - 1;
+
   const arrow = (k) => (state.sortKey === k ? (state.sortDir === "desc" ? " ↓" : " ↑") : "");
   const thCls = (k, extra = "") => `sortable has-tip${state.sortKey === k ? " sorted" : ""}${extra ? ` ${extra}` : ""}`;
 
@@ -758,7 +908,7 @@ function renderDashboardTableView() {
     <th class="sticky-rank">#</th>
     <th class="${thCls("teamnum", "sticky-team left")}" data-sort="teamnum" data-tip-title="Team Number" data-tip-desc="Click a team to open full match charts, video, and pit notes. Right-click any row for quick actions.">Team${arrow("teamnum")}</th>`;
   if (showApi) {
-    head += `<th class="${thCls("__rank")}" data-sort="__rank" data-tip-title="Official Event Rank" data-tip-desc="Qualification ranking from The Blue Alliance. Click to sort.">Rank${arrow("__rank")}</th>`;
+    head += `<th class="${thCls("__rank")}" data-sort="__rank" data-tip-title="Official Event Rank" data-tip-desc="Qualification ranking from The Blue Alliance. Hover cells to spot underrated robots. Click to sort.">Rank${arrow("__rank")}</th>`;
     if (isDetailedPreset) {
       head += `<th class="has-tip" data-tip-title="Win-Loss Record" data-tip-desc="Official qualification win-loss-tie record from The Blue Alliance.">W-L</th>`;
     }
@@ -793,7 +943,7 @@ function renderDashboardTableView() {
         state.sortKey = k;
         state.sortDir = k === "teamnum" || k === "__rank" ? "asc" : "desc";
       }
-      renderDashboardTableView();
+      renderDashboardTableView(true);
     };
   });
 
@@ -806,97 +956,107 @@ function renderDashboardTableView() {
   const cmpSet = new Set(state.compareTeams);
   const dec = state.statMode === "max" || state.statMode === "min" || state.statMode === "sum" ? 0 : 1;
 
-  tbody.innerHTML = sorted.map((t, idx) => {
-    const isCmp = cmpSet.has(t.teamnum);
-    const isMy = Boolean(state.myTeam && t.teamnum === state.myTeam);
-    const isDnp = t.tier === "DNP" || struckSet.has(t.teamnum);
-    const off = t.official || officialTeamByNum(t.teamnum);
-    const ratingVal = officialRatingValue(off);
+  const renderBodyHtml = () => {
+    tbody.innerHTML = sorted.map((t, idx) => {
+      const isCmp = cmpSet.has(t.teamnum);
+      const isMy = Boolean(state.myTeam && t.teamnum === state.myTeam);
+      const isDnp = t.tier === "DNP" || struckSet.has(t.teamnum);
+      const isKb = state.dashFocusIdx === idx;
+      const off = t.official || officialTeamByNum(t.teamnum);
+      const ratingVal = officialRatingValue(off);
 
-    let eventCols = "";
-    if (showApi) {
-      const rkStr = off?.officialRank ? `#${off.officialRank}` : "—";
-      const recStr = off?.record ? off.record.replace(/-0$/, "") : "—";
-      const oprStr = ratingVal !== null ? fmtNum(ratingVal, 1) : "—";
-      const ccwmVal = off?.ccwm;
-      const ccwmStr = ccwmVal !== null && ccwmVal !== undefined ? `${ccwmVal > 0 ? "+" : ""}${fmtNum(ccwmVal, 0)}` : "—";
-      const ccwmColor = ccwmVal > 15 ? "var(--green)" : (ccwmVal < -25 ? "var(--danger)" : "var(--ink-secondary)");
-      eventCols = `<td class="mono" style="color:var(--ink-secondary);">${esc(rkStr)}</td>`;
-      if (isDetailedPreset) {
-        eventCols += `<td class="mono" style="font-size:0.86em; color:var(--ink-muted);">${esc(recStr)}</td>`;
-      }
-      eventCols += `<td class="cell-strong">${esc(oprStr)}</td>`;
-      if (isDetailedPreset) {
-        eventCols += `<td class="mono" style="color:${ccwmColor};" ${off?.dpr != null ? `data-tip-title="CCWM Breakdown" data-tip-desc="OPR ${fmtNum(off.opr, 1)} − DPR ${fmtNum(off.dpr, 1)} = ${ccwmStr}"` : ""}>${esc(ccwmStr)}</td>`;
-      }
-    }
-
-    let fitCell = "";
-    if (state.showCustomFit && fitMap) {
-      const fv = fitMap.get(t.teamnum) ?? 0;
-      fitCell = `<td class="cell-strong" style="color:var(--accent);">${fmtNum(fv, 1)}</td>`;
-    }
-
-    let cells = "";
-    colKeys.forEach((ck) => {
-      const meta = catalogByKey(ck);
-      if (!meta) return;
-      if (!t.hasScouted) {
-        cells += `<td class="mono" style="color:var(--ink-muted);">—</td>`;
-        if (ck === primaryKey && showCeilingFloor) {
-          cells += `<td class="mono" style="color:var(--ink-muted);">—</td><td class="mono" style="color:var(--ink-muted);">—</td>`;
+      let eventCols = "";
+      if (showApi) {
+        const rkStr = off?.officialRank ? `#${off.officialRank}` : "—";
+        const sleeperGap = (t.hasScouted && off?.officialRank && t.eventRank) ? (off.officialRank - t.eventRank) : 0;
+        const rkTipAttr = sleeperGap >= 6
+          ? ` data-tip-title="Team ${t.teamnum} · Sleeper Candidate" data-tip-desc="Scouted #${t.eventRank} vs Official #${off.officialRank} (+${sleeperGap} spots above official rank)."`
+          : (off?.record ? ` data-tip-title="Team ${t.teamnum} · Official Rank ${rkStr}" data-tip-desc="Qualification record ${off.record.replace(/-0$/, "")}"` : "");
+        const recStr = off?.record ? off.record.replace(/-0$/, "") : "—";
+        const oprStr = ratingVal !== null ? fmtNum(ratingVal, 1) : "—";
+        const ccwmVal = off?.ccwm;
+        const ccwmStr = ccwmVal !== null && ccwmVal !== undefined ? `${ccwmVal > 0 ? "+" : ""}${fmtNum(ccwmVal, 0)}` : "—";
+        const ccwmColor = ccwmVal > 15 ? "var(--green)" : (ccwmVal < -25 ? "var(--danger)" : "var(--ink-secondary)");
+        eventCols = `<td class="mono" style="color:${sleeperGap >= 6 ? "var(--green)" : "var(--ink-secondary)"};"${rkTipAttr}>${esc(rkStr)}</td>`;
+        if (isDetailedPreset) {
+          eventCols += `<td class="mono" style="font-size:0.86em; color:var(--ink-muted);">${esc(recStr)}</td>`;
         }
-        return;
-      }
-      const shaded = shouldShadeColumn(ck, meta, state.preset);
-      const dynPct = dynamicPctMaps.get(ck)?.get(t.teamnum);
-
-      if (meta.kind === "numeric") {
-        const st = t.stats[ck];
-        const val = st ? (st[state.statMode] ?? st.mean) : 0;
-        const pct = dynPct ?? (st ? st.percentile : 50);
-        const cls = shaded ? `pct-cell ${pctBandClass(pct)}` : (ck === primaryKey ? "cell-strong" : "mono");
-        const tipDesc = st
-          ? `${shaded ? `${pctBandLabel(pct)} in event · ` : ""}Avg ${fmtNum(st.mean)} · Last 3: ${fmtNum(st.last3Mean)} · Med ${fmtNum(st.median)} · Range ${fmtNum(st.min, 0)}–${fmtNum(st.max, 0)}`
-          : "";
-        let trendBadge = "";
-        if (ck === primaryKey && state.showTrend && state.statMode === "mean" && t.activeMatches >= 2) {
-          if (t.trendDelta >= 4.0) trendBadge = `<span class="trend-up">▲</span>`;
-          else if (t.trendDelta <= -4.0) trendBadge = `<span class="trend-dn">▼</span>`;
+        eventCols += `<td class="cell-strong">${esc(oprStr)}</td>`;
+        if (isDetailedPreset) {
+          eventCols += `<td class="mono" style="color:${ccwmColor};" ${off?.dpr != null ? `data-tip-title="CCWM Breakdown" data-tip-desc="OPR ${fmtNum(off.opr, 1)} − DPR ${fmtNum(off.dpr, 1)} = ${ccwmStr}"` : ""}>${esc(ccwmStr)}</td>`;
         }
-        cells += `<td class="${cls}" data-tip-title="Team ${t.teamnum} · ${esc(meta.label)}" data-tip-desc="${esc(tipDesc)}">${fmtNum(val, dec)}${trendBadge}</td>`;
-        if (ck === primaryKey && showCeilingFloor) {
-          cells += `<td class="mono">${fmtNum(t.primaryMax, 0)}</td>`;
-          cells += `<td class="mono" style="color:var(--ink-muted);">${fmtNum(t.primaryMin, 0)}</td>`;
-        }
-      } else if (meta.kind === "bool") {
-        const r = t.rates[ck];
-        const pct = dynPct ?? (r?.percentile ?? 50);
-        const cls = shaded ? `pct-cell ${pctBandClass(pct)}` : "mono";
-        cells += `<td class="${cls}" data-tip-title="Team ${t.teamnum} · ${esc(meta.label)}" data-tip-desc="${r?.count || 0} of ${r?.total || 0} matches (${Math.round(r?.percent ?? 0)}%)${shaded ? ` · ${pctBandLabel(pct)}` : ""}">${Math.round(r?.percent ?? 0)}%</td>`;
-      } else if (meta.kind === "enum") {
-        const e = t.enums[ck];
-        cells += `<td class="mono" data-tip-title="Team ${t.teamnum} · ${esc(meta.label)}" data-tip-desc="Success rate ${Math.round(e?.successRate ?? 0)}% · Most common: ${esc(e?.topValue || "None")}">${Math.round(e?.successRate ?? 0)}%<span class="cell-sub">${esc(e?.topValue || "None")}</span></td>`;
       }
-    });
 
-    const nickTip = t.nickname || off?.nickname ? `${t.teamnum} · ${t.nickname || off.nickname}` : `Team ${t.teamnum}`;
-    const tierTag = t.tier ? `<span class="tier-badge tier-${esc(t.tier)}">${esc(t.tier)}</span>` : "";
-    const rowClasses = [isCmp ? "is-compared" : "", isMy ? "is-my-team-row" : "", isDnp ? "is-dnp-row" : ""].filter(Boolean).join(" ");
+      let fitCell = "";
+      if (state.showCustomFit && fitMap) {
+        const fv = fitMap.get(t.teamnum) ?? 0;
+        fitCell = `<td class="cell-strong" style="color:var(--accent);">${fmtNum(fv, 1)}</td>`;
+      }
 
-    return `<tr class="${rowClasses}" data-team-row="${t.teamnum}">
-      <td class="sticky-rank">${idx + 1}</td>
-      <td class="sticky-team">
-        <button class="team-link" data-open-team="${t.teamnum}" title="${esc(nickTip)}">${t.teamnum}${tierTag}</button>
-      </td>
-      ${eventCols}
-      ${fitCell}
-      <td class="mono">${t.activeMatches}</td>
-      ${cells}
-      <td class="center"><input type="checkbox" class="cmp-check" data-toggle-cmp="${t.teamnum}" ${isCmp ? "checked" : ""} ${!t.hasScouted ? "disabled" : ""} aria-label="Compare team ${t.teamnum}"></td>
-      <td class="center"><button class="btn btn-icon" data-add-pick="${t.teamnum}" title="Add Team ${t.teamnum} to Pick List">+</button></td>
-    </tr>`;
-  }).join("");
+      let cells = "";
+      colKeys.forEach((ck) => {
+        const meta = catalogByKey(ck);
+        if (!meta) return;
+        if (!t.hasScouted) {
+          cells += `<td class="mono" style="color:var(--ink-muted);">—</td>`;
+          if (ck === primaryKey && showCeilingFloor) {
+            cells += `<td class="mono" style="color:var(--ink-muted);">—</td><td class="mono" style="color:var(--ink-muted);">—</td>`;
+          }
+          return;
+        }
+        const shaded = shouldShadeColumn(ck, meta, state.preset);
+        const dynPct = dynamicPctMaps.get(ck)?.get(t.teamnum);
+
+        if (meta.kind === "numeric") {
+          const st = t.stats[ck];
+          const val = st ? (st[state.statMode] ?? st.mean) : 0;
+          const pct = dynPct ?? (st ? st.percentile : 50);
+          const cls = shaded ? `pct-cell ${pctBandClass(pct)}` : (ck === primaryKey ? "cell-strong" : "mono");
+          const tipDesc = st
+            ? `${shaded ? `${pctBandLabel(pct)} in event · ` : ""}Avg ${fmtNum(st.mean)} · Last 3: ${fmtNum(st.last3Mean)} · Med ${fmtNum(st.median)} · Range ${fmtNum(st.min, 0)}–${fmtNum(st.max, 0)}`
+            : "";
+          let trendBadge = "";
+          if (ck === primaryKey && state.showTrend && state.statMode === "mean" && t.activeMatches >= 2) {
+            if (t.trendDelta >= 4.0) trendBadge = `<span class="trend-up">▲</span>`;
+            else if (t.trendDelta <= -4.0) trendBadge = `<span class="trend-dn">▼</span>`;
+          }
+          cells += `<td class="${cls}" data-tip-title="Team ${t.teamnum} · ${esc(meta.label)}" data-tip-desc="${esc(tipDesc)}">${fmtNum(val, dec)}${trendBadge}</td>`;
+          if (ck === primaryKey && showCeilingFloor) {
+            cells += `<td class="mono">${fmtNum(t.primaryMax, 0)}</td>`;
+            cells += `<td class="mono" style="color:var(--ink-muted);">${fmtNum(t.primaryMin, 0)}</td>`;
+          }
+        } else if (meta.kind === "bool") {
+          const r = t.rates[ck];
+          const pct = dynPct ?? (r?.percentile ?? 50);
+          const cls = shaded ? `pct-cell ${pctBandClass(pct)}` : "mono";
+          cells += `<td class="${cls}" data-tip-title="Team ${t.teamnum} · ${esc(meta.label)}" data-tip-desc="${r?.count || 0} of ${r?.total || 0} matches (${Math.round(r?.percent ?? 0)}%)${shaded ? ` · ${pctBandLabel(pct)}` : ""}">${Math.round(r?.percent ?? 0)}%</td>`;
+        } else if (meta.kind === "enum") {
+          const e = t.enums[ck];
+          cells += `<td class="mono" data-tip-title="Team ${t.teamnum} · ${esc(meta.label)}" data-tip-desc="Success rate ${Math.round(e?.successRate ?? 0)}% · Most common: ${esc(e?.topValue || "None")}">${Math.round(e?.successRate ?? 0)}%<span class="cell-sub">${esc(e?.topValue || "None")}</span></td>`;
+        }
+      });
+
+      const nickTip = t.nickname || off?.nickname ? `${t.teamnum} · ${t.nickname || off.nickname}` : `Team ${t.teamnum}`;
+      const tierTag = t.tier ? `<span class="tier-badge tier-${esc(t.tier)}">${esc(t.tier)}</span>` : "";
+      const rowClasses = [isCmp ? "is-compared" : "", isMy ? "is-my-team-row" : "", isDnp ? "is-dnp-row" : "", isKb ? "kb-focus" : ""].filter(Boolean).join(" ");
+
+      return `<tr class="${rowClasses}" data-team-row="${t.teamnum}">
+        <td class="sticky-rank">${idx + 1}</td>
+        <td class="sticky-team">
+          <button class="team-link" data-open-team="${t.teamnum}" title="${esc(nickTip)}">${t.teamnum}${tierTag}</button>
+        </td>
+        ${eventCols}
+        ${fitCell}
+        <td class="mono">${t.activeMatches}</td>
+        ${cells}
+        <td class="center"><input type="checkbox" class="cmp-check" data-toggle-cmp="${t.teamnum}" ${isCmp ? "checked" : ""} ${!t.hasScouted ? "disabled" : ""} aria-label="Compare team ${t.teamnum}"></td>
+        <td class="center"><button class="btn btn-icon" data-add-pick="${t.teamnum}" title="Add Team ${t.teamnum} to Pick List">+</button></td>
+      </tr>`;
+    }).join("");
+  };
+
+  if (animateFlip) animateTableFlip(tbody, "data-team-row", renderBodyHtml);
+  else renderBodyHtml();
 
   tbody.querySelectorAll("[data-open-team]").forEach((b) => {
     b.onclick = () => openTeamBreakdown(Number(b.dataset.openTeam));
@@ -931,17 +1091,41 @@ function renderDashboardTableView() {
 
 // 1b. full single-team breakdown
 function openTeamBreakdown(teamnum) {
+  closePointPopover();
+  hideTooltip();
   state.activeTeam = Number(teamnum);
   if (state.view !== "dashboard") switchView("dashboard");
   else renderTeamDetailView(state.activeTeam);
 }
 
+function getOrderedTeamListForStepper() {
+  if (state.dashFilteredTeams.length > 1 && state.dashFilteredTeams.includes(state.activeTeam)) {
+    return state.dashFilteredTeams;
+  }
+  const nums = new Set();
+  (state.overview?.teams || []).forEach((tm) => nums.add(tm.teamnum));
+  Object.values(state.officialTeams || {}).forEach((o) => nums.add(o.teamnum));
+  return Array.from(nums).sort((a, b) => a - b);
+}
+
+function stepActiveTeam(delta) {
+  if (state.activeTeam === null) return;
+  const list = getOrderedTeamListForStepper();
+  const idx = list.indexOf(state.activeTeam);
+  if (idx < 0) return;
+  const nextIdx = idx + delta;
+  if (nextIdx >= 0 && nextIdx < list.length) {
+    openTeamBreakdown(list[nextIdx]);
+  }
+}
+
 function renderTeamMetaBar(teamnum, t, off) {
   const bar = document.getElementById("team-meta-bar");
-  const curTier = t?.tier || "";
-  const curTags = new Set(t?.tags || []);
-  const curNotes = t?.pitNotes || "";
-  const curNick = t?.nickname || off?.nickname || "";
+  const savedMeta = teamMetaByNum(teamnum);
+  const curTier = t?.tier || savedMeta?.tier || "";
+  const curTags = new Set(t?.tags?.length ? t.tags : (savedMeta?.tags || []));
+  const curNotes = t?.pitNotes || savedMeta?.pitNotes || "";
+  const curNick = t?.nickname || savedMeta?.nickname || off?.nickname || "";
 
   bar.innerHTML = `
     <div class="toolbar-group">
@@ -966,12 +1150,16 @@ function renderTeamMetaBar(teamnum, t, off) {
   `;
 
   const persistMeta = async (tierVal, tagsArr, notesVal, msg) => {
-    await apiFetch(`/api/teams/${teamnum}/meta`, {
-      method: "PUT",
-      body: { nickname: curNick, tier: tierVal, tags: tagsArr, pitNotes: notesVal },
-    });
-    if (msg) showToast(msg);
-    await refreshAll();
+    try {
+      await apiFetch(`/api/teams/${teamnum}/meta`, {
+        method: "PUT",
+        body: { nickname: curNick, tier: tierVal, tags: tagsArr, pitNotes: notesVal },
+      });
+      if (msg) showToast(msg);
+      await refreshAll();
+    } catch (err) {
+      showToast(`Failed to save team metadata: ${err.message}`, true);
+    }
   };
 
   document.getElementById("meta-tier-select").onchange = (e) => {
@@ -992,6 +1180,8 @@ function renderTeamMetaBar(teamnum, t, off) {
 }
 
 function renderTeamDetailView(teamnum) {
+  closePointPopover();
+  hideTooltip();
   const t = teamByNum(teamnum);
   const off = officialTeamByNum(teamnum);
   if (!t && !off) {
@@ -1014,10 +1204,18 @@ function renderTeamDetailView(teamnum) {
     .sort((a, b) => a[0] - b[0])
     .map(([num, lbl]) => `<option value="${num}" ${num === teamnum ? "selected" : ""}>${esc(lbl)}</option>`)
     .join("");
-  switcher.onchange = (e) => {
-    state.activeTeam = Number(e.target.value);
-    renderTeamDetailView(state.activeTeam);
-  };
+  switcher.onchange = (e) => openTeamBreakdown(Number(e.target.value));
+
+  const stepList = getOrderedTeamListForStepper();
+  const stepIdx = stepList.indexOf(teamnum);
+  const prevBtn = document.getElementById("team-prev-btn");
+  const nextBtn = document.getElementById("team-next-btn");
+  if (prevBtn && nextBtn) {
+    prevBtn.disabled = stepIdx <= 0;
+    nextBtn.disabled = stepIdx < 0 || stepIdx >= stepList.length - 1;
+    prevBtn.onclick = () => stepActiveTeam(-1);
+    nextBtn.onclick = () => stepActiveTeam(1);
+  }
 
   const parts = [];
   const nick = t?.nickname || off?.nickname;
@@ -1099,11 +1297,11 @@ function renderTeamDetailView(teamnum) {
           <td class="left mono" style="font-weight:700;">${esc(om.label || `Quals ${mnum}`)}</td>
           <td class="left"><span class="alliance-pill alliance-${side}">${side}</span></td>
           <td class="left mono">${esc(scoreStr)}</td>
-          <td class="center" style="display:flex; gap:4px; justify-content:center; border-right:0;">
+          <td class="center"><div class="action-group">
             <button class="btn btn-sm" data-prep-match="${esc(om.matchKey)}">Prep</button>
             <button class="btn btn-sm btn-watch" data-watch-match="${esc(om.matchKey)}">▶ Watch</button>
             ${ytBtn}
-          </td>
+          </div></td>
         </tr>`;
       }).join("")
       : `<tr><td colspan="4" class="empty-state">No matches found for Team ${teamnum}.</td></tr>`;
@@ -1116,8 +1314,10 @@ function renderTeamDetailView(teamnum) {
   const last3 = t.stats?.[primaryKey]?.last3Mean ?? t.primaryMean;
   const enumKey = state.config.primaryEnumField || "endgame";
   const enumInfo = t.enums[enumKey];
+  const scoreSeries = (t.matchHistory || []).map((m) => Number(m.computed?.[primaryKey] ?? 0));
+  const sparkHtml = buildSparklineSvg(scoreSeries);
   const kpiCells = [
-    { l: "Avg Pts", v: fmtNum(t.primaryMean) },
+    { l: "Avg Pts", v: fmtNum(t.primaryMean), extra: sparkHtml },
     { l: "Last 3", v: fmtNum(last3) },
     { l: "Max / Min", v: `${fmtNum(t.primaryMax, 0)} / ${fmtNum(t.primaryMin, 0)}` },
     ...(off ? [
@@ -1131,7 +1331,7 @@ function renderTeamDetailView(teamnum) {
     { l: `${catalogByKey(enumKey)?.shortLabel || "Endgame"} %`, v: `${Math.round(enumInfo?.successRate ?? 0)}%` },
   ].slice(0, 8);
   document.getElementById("team-kpi-grid").innerHTML = kpiCells
-    .map((c) => `<div class="kpi-cell"><div class="kpi-label">${esc(c.l)}</div><div class="kpi-value">${esc(c.v)}</div></div>`)
+    .map((c) => `<div class="kpi-cell"><div class="kpi-label">${esc(c.l)}</div><div class="kpi-value"><span>${esc(c.v)}</span>${c.extra || ""}</div></div>`)
     .join("");
 
   const detailConfigs = state.config.teamDetailCharts || [];
@@ -1151,7 +1351,11 @@ function renderTeamDetailView(teamnum) {
   cards.forEach((c) => {
     const canvas = document.getElementById(`canvas-${c.id}`);
     if (c.kind === "phase") {
-      renderTeamPhaseBar(c.id, canvas, t, state.config);
+      renderTeamPhaseBar(c.id, canvas, t, state.config, (m) => {
+        const om = state.qualMatchMap?.[String(m.matchnum)];
+        if (om?.matchKey) openMatchVideoModal(om.matchKey);
+        else if (m.id) openRecordRawModal(m.id);
+      });
     } else if (c.kind === "lines") {
       const mdefs = (c.def.metrics || []).map(catalogByKey).filter(Boolean);
       renderTeamLinesChart(c.id, canvas, t, mdefs, showPointPopover);
@@ -1203,12 +1407,12 @@ function renderTeamDetailView(teamnum) {
       }).join("")}
       <td class="left">${esc(m.scoutername)}</td>
       <td class="left" style="white-space:normal; min-width:175px;">${esc(m.notes || "—")}</td>
-      <td class="center" style="display:flex; gap:4px; justify-content:center; border-right:0;">
+      <td class="center"><div class="action-group">
         ${watchBtn}
         ${ytBtn}
         <button class="btn btn-sm" data-view-raw="${m.id}" title="View raw .txt file">.txt</button>
         ${outBtn}
-      </td>
+      </div></td>
     </tr>`;
   }).join("");
 
@@ -1216,11 +1420,15 @@ function renderTeamDetailView(teamnum) {
   tbl.querySelectorAll("[data-view-raw]").forEach((b) => { b.onclick = () => openRecordRawModal(Number(b.dataset.viewRaw)); });
   tbl.querySelectorAll("[data-toggle-outlier]").forEach((b) => {
     b.onclick = async () => {
-      const id = Number(b.dataset.toggleOutlier);
-      const nextOut = b.dataset.isOut !== "1";
-      await apiFetch(`/api/records/${id}/outlier`, { method: "POST", body: { isOutlier: nextOut, reason: nextOut ? "Flagged in review" : "" } });
-      showToast(nextOut ? "Flagged match as outlier (toggle Exclude Outliers in Settings)" : "Removed outlier flag");
-      await refreshAll();
+      try {
+        const id = Number(b.dataset.toggleOutlier);
+        const nextOut = b.dataset.isOut !== "1";
+        await apiFetch(`/api/records/${id}/outlier`, { method: "POST", body: { isOutlier: nextOut, reason: nextOut ? "Flagged in review" : "" } });
+        showToast(nextOut ? "Flagged match as outlier (toggle Exclude Outliers in Settings)" : "Removed outlier flag");
+        await refreshAll();
+      } catch (err) {
+        showToast(err.message, true);
+      }
     };
   });
 }
@@ -1237,6 +1445,7 @@ function renderCompareSection() {
     renderCompareView();
   } else {
     destroyChartsByPrefix("cmp_");
+    state.compareChartSig = "";
     renderStrategyView();
   }
 }
@@ -1315,9 +1524,10 @@ function renderCompareView() {
     };
   });
 
-  destroyChartsByPrefix("cmp_");
   const grid = document.getElementById("compare-charts-grid");
   if (teams.length === 0) {
+    destroyChartsByPrefix("cmp_");
+    state.compareChartSig = "";
     grid.innerHTML = `<div class="panel wide"><div class="empty-state">Select 1–6 teams above (or check teams on the Dashboard) to plot all category graphs side-by-side.</div></div>`;
     document.getElementById("compare-matrix-table").innerHTML = "";
     document.getElementById("compare-notes-grid").innerHTML = "";
@@ -1325,19 +1535,23 @@ function renderCompareView() {
   }
 
   const activeMetas = state.compareCharts.map(catalogByKey).filter(Boolean);
-  grid.innerHTML = activeMetas.map((meta, idx) => {
-    const isWide = idx === 0 && activeMetas.length % 2 === 1;
-    return `<div class="chart-card${isWide ? " wide" : ""}">
+  const sig = `${teams.map((t) => t.teamnum).join(",")}|${state.theme}|${state.density}|${state.accent}|${state.excludeOutliers}`;
+  const fullRebuild = state.compareChartSig !== sig || grid.querySelector(".empty-state");
+
+  const mountChartCard = (meta, isWide) => {
+    const card = document.createElement("div");
+    card.className = `chart-card${isWide ? " wide" : ""}`;
+    card.dataset.cmpMetric = meta.key;
+    card.innerHTML = `
       <div class="chart-card-head">
         <span class="chart-card-title">${esc(meta.label)}</span>
         <span style="font-size:0.74em; color:var(--ink-muted);">${meta.kind === "enum" ? "Match counts" : "Click point for notes · Red badge = stacked"}</span>
       </div>
-      <div class="chart-card-wrap"><canvas id="cmp-canvas-${esc(meta.key)}"></canvas></div>
-    </div>`;
-  }).join("");
+      <div class="chart-card-wrap"><canvas id="cmp-canvas-${esc(meta.key)}"></canvas></div>`;
+    return card;
+  };
 
-  activeMetas.forEach((meta) => {
-    const canvas = document.getElementById(`cmp-canvas-${meta.key}`);
+  const drawMetricChart = (meta, canvas) => {
     const key = `cmp_${meta.key}`;
     if (meta.kind === "enum") {
       renderCompareEnumBar(key, canvas, teams, meta.key, meta.enumValues || ["None"]);
@@ -1345,7 +1559,38 @@ function renderCompareView() {
       const avg = state.overview.eventAverages[meta.key] ?? NaN;
       renderCompareMetricLine(key, canvas, teams, meta.key, meta.label, avg, showPointPopover);
     }
-  });
+  };
+
+  if (fullRebuild) {
+    destroyChartsByPrefix("cmp_");
+    grid.innerHTML = "";
+    activeMetas.forEach((meta, idx) => {
+      const card = mountChartCard(meta, idx === 0 && activeMetas.length % 2 === 1);
+      grid.appendChild(card);
+      drawMetricChart(meta, card.querySelector("canvas"));
+    });
+    state.compareChartSig = sig;
+  } else {
+    const activeKeySet = new Set(activeMetas.map((m) => m.key));
+    Array.from(grid.querySelectorAll(".chart-card[data-cmp-metric]")).forEach((card) => {
+      const mk = card.dataset.cmpMetric;
+      if (!activeKeySet.has(mk)) {
+        destroyChart(`cmp_${mk}`);
+        card.remove();
+      }
+    });
+    activeMetas.forEach((meta, idx) => {
+      const shouldBeWide = idx === 0 && activeMetas.length % 2 === 1;
+      let card = grid.querySelector(`.chart-card[data-cmp-metric="${CSS.escape(meta.key)}"]`);
+      if (!card) {
+        card = mountChartCard(meta, shouldBeWide);
+        grid.appendChild(card);
+        drawMetricChart(meta, card.querySelector("canvas"));
+      } else {
+        card.classList.toggle("wide", shouldBeWide);
+      }
+    });
+  }
 
   const numMetrics = (state.overview.catalog || []).filter((m) => m.kind === "numeric");
   const boolMetrics = (state.overview.catalog || []).filter((m) => m.kind === "bool");
@@ -1478,6 +1723,8 @@ async function renderStrategyView() {
       state.strategyRed = [...found.redTeams];
       state.strategyBlue = [...found.blueTeams];
       sel.value = found.matchKey;
+    } else {
+      state.strategyMatchKey = "";
     }
   }
 
@@ -1514,6 +1761,10 @@ async function loadAndRenderStrategyMatchup() {
     return;
   }
 
+  const prevRedProb = Number(bodyEl.dataset.prevRedProb ?? 50);
+  let prevPhaseMap = {};
+  try { prevPhaseMap = JSON.parse(bodyEl.dataset.prevPhaseWidths || "{}"); } catch { prevPhaseMap = {}; }
+
   try {
     const payload = state.strategyMatchKey
       ? { matchKey: state.strategyMatchKey, myTeam: state.myTeam, excludeOutliers: state.excludeOutliers }
@@ -1545,6 +1796,7 @@ async function loadAndRenderStrategyMatchup() {
       ? `<span class="mono" style="font-size:0.78em; color:var(--ink-secondary);">Actual: <strong class="score-red">${mm.redScore}</strong> – <strong class="score-blue">${mm.blueScore}</strong></span>`
       : "";
 
+    const nextPhaseMap = {};
     const phaseHtml = (data.phaseBattle || []).map((pb) => {
       const rAbs = Math.max(0, pb.red);
       const bAbs = Math.max(0, pb.blue);
@@ -1552,6 +1804,8 @@ async function loadAndRenderStrategyMatchup() {
       const rW = pb.key === "ccwm"
         ? Math.max(10, Math.min(90, 50 + (pb.delta / Math.max(40, Math.abs(pb.red) + Math.abs(pb.blue))) * 45))
         : (rAbs === 0 && bAbs === 0 ? 50 : Math.max(4, Math.min(96, (rAbs / denom) * 100)));
+      nextPhaseMap[pb.key] = rW;
+      const startW = prevPhaseMap[pb.key] ?? 50;
       const dStr = `${pb.delta > 0 ? "+" : ""}${fmtNum(pb.delta, 1)}`;
       const dColor = pb.delta > 0 ? "var(--red)" : (pb.delta < 0 ? "var(--blue)" : "var(--ink-muted)");
       return `<div class="phase-battle-row">
@@ -1561,8 +1815,8 @@ async function loadAndRenderStrategyMatchup() {
           <span class="score-blue">${fmtNum(pb.blue, 1)}</span>
         </div>
         <div class="phase-dual-bar">
-          <span class="r" style="width:${rW}%;"></span>
-          <span class="b" style="width:${100 - rW}%;"></span>
+          <span class="r" data-target-w="${rW}" style="width:${startW}%;"></span>
+          <span class="b" data-target-w="${100 - rW}" style="width:${100 - startW}%;"></span>
         </div>
       </div>`;
     }).join("");
@@ -1617,8 +1871,8 @@ async function loadAndRenderStrategyMatchup() {
             ${favSide} ${favPct}%
           </div>
           <div class="win-gauge-bar">
-            <span class="win-gauge-red" style="width:${rp}%;"></span>
-            <span class="win-gauge-blue" style="width:${bp}%;"></span>
+            <span class="win-gauge-red" data-target-w="${rp}" style="width:${prevRedProb}%;"></span>
+            <span class="win-gauge-blue" data-target-w="${bp}" style="width:${100 - prevRedProb}%;"></span>
           </div>
           <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; justify-content:center;">
             ${oprP.margin != null ? `<span class="mono" style="font-size:0.78em; color:var(--ink-muted);">Margin: ${oprP.margin > 0 ? "Red +" : "Blue +"}${fmtNum(Math.abs(oprP.margin), 1)}</span>` : ""}
@@ -1654,6 +1908,14 @@ async function loadAndRenderStrategyMatchup() {
       </div>
     `;
 
+    bodyEl.dataset.prevRedProb = String(rp);
+    bodyEl.dataset.prevPhaseWidths = JSON.stringify(nextPhaseMap);
+    requestAnimationFrame(() => {
+      bodyEl.querySelectorAll("[data-target-w]").forEach((bar) => {
+        bar.style.width = `${bar.dataset.targetW}%`;
+      });
+    });
+
     bodyEl.querySelectorAll("[data-open-team]").forEach((b) => {
       b.onclick = () => openTeamBreakdown(Number(b.dataset.openTeam));
     });
@@ -1662,7 +1924,7 @@ async function loadAndRenderStrategyMatchup() {
   }
 }
 
-async function loadAndRenderSynergy() {
+async function loadAndRenderSynergy(animateFlip = false) {
   const cap = state.synergyCaptain || getDefaultCaptainTeam();
   const teamParam = cap ? `team=${cap}&` : "";
   const qs = `?${teamParam}mode=${state.synergyMode}&exclude_outliers=${state.excludeOutliers ? 1 : 0}`;
@@ -1673,13 +1935,13 @@ async function loadAndRenderSynergy() {
       const capSel = document.getElementById("synergy-captain-select");
       if (capSel) capSel.value = String(state.synergyCaptain);
     }
-    renderSynergyTable();
+    renderSynergyTable(animateFlip);
   } catch (err) {
     showToast(`Failed to compute partner synergy: ${err.message}`, true);
   }
 }
 
-function renderSynergyTable() {
+function renderSynergyTable(animateFlip = false) {
   const sd = state.synergyData;
   if (!sd) return;
   document.querySelectorAll("#synergy-mode-tabs .seg-btn").forEach((b) => {
@@ -1720,38 +1982,59 @@ function renderSynergyTable() {
 
   const fitPctMap = computeEventPercentiles(list, (c) => c.teamnum, (c) => c.synergyScore);
   const struckSet = getStruckTeamSet();
+  const visibleList = state.synergyShowAll ? list : list.slice(0, 20);
 
-  tbody.innerHTML = list.slice(0, 20).map((c, idx) => {
-    const noteBits = [];
-    if (c.tags?.length) noteBits.push(c.tags.join(", "));
-    if (c.pitNotes) noteBits.push(c.pitNotes);
-    const noteText = noteBits.join(" · ") || "—";
-    const fitPct = fitPctMap.get(c.teamnum) ?? 50;
-    return `<tr class="${c.picked || c.tier === "DNP" ? "is-dnp-row" : ""}" data-syn-row="${c.teamnum}">
-      <td class="center mono" style="color:var(--ink-muted);">${idx + 1}</td>
-      <td class="left">
-        <button class="team-link" data-open-team="${c.teamnum}">${c.teamnum}</button>
-        ${c.tier ? `<span class="tier-badge tier-${esc(c.tier)}" style="margin-left:3px;">${esc(c.tier)}</span>` : ""}
-        <span style="font-size:0.8em; color:var(--ink-muted); margin-left:4px;">${esc(truncName(c.nickname, 20))}</span>
-        ${c.picked ? `<span class="tier-badge tier-B" style="margin-left:4px;">PICKED</span>` : ""}
-      </td>
-      <td class="mono">${c.officialRank ? `#${c.officialRank}` : "—"}</td>
-      <td class="cell-strong">${c.opr != null ? fmtNum(c.opr, 1) : "—"}</td>
-      <td class="mono" style="color:${c.ccwm > 15 ? "var(--green)" : (c.ccwm < -25 ? "var(--danger)" : "var(--ink-secondary)")};">${c.ccwm != null ? `${c.ccwm > 0 ? "+" : ""}${fmtNum(c.ccwm, 0)}` : "—"}</td>
-      <td class="mono">${c.scoutAvg != null ? fmtNum(c.scoutAvg, 1) : "—"}</td>
-      <td class="mono">${c.scoutLast3 != null ? fmtNum(c.scoutLast3, 1) : "—"}</td>
-      <td class="mono">${c.autoAvg != null ? fmtNum(c.autoAvg, 1) : "—"}</td>
-      <td class="mono">${c.teleAvg != null ? fmtNum(c.teleAvg, 1) : "—"}</td>
-      <td class="mono">${c.endgameRate != null ? `${Math.round(c.endgameRate)}%` : "—"}</td>
-      <td class="cell-strong">${c.combinedOpr != null ? fmtNum(c.combinedOpr, 1) : (c.combinedScout != null ? fmtNum(c.combinedScout, 1) : "—")}</td>
-      <td class="pct-cell ${pctBandClass(fitPct)}" data-tip-title="Team ${c.teamnum} · Partner Fit" data-tip-desc="${pctBandLabel(fitPct)} among candidates (Fit ${fmtNum(c.synergyScore, 0)})">${fmtNum(c.synergyScore, 0)}</td>
-      <td class="left" style="font-size:0.8em; color:var(--ink-secondary); max-width:200px; overflow:hidden; text-overflow:ellipsis;" title="${esc(noteText)}">${esc(truncName(noteText, 34))}</td>
-      <td class="center" style="display:flex; gap:4px; justify-content:center; border-right:0;">
-        ${c.scoutMatches > 0 && captainNum && teamByNum(captainNum) ? `<button class="btn btn-sm" data-syn-vs="${c.teamnum}" title="Compare with Team ${captainNum}">Cmp</button>` : ""}
-        <button class="btn btn-icon" data-syn-pick="${c.teamnum}" title="Add Team ${c.teamnum} to Pick List">+</button>
-      </td>
-    </tr>`;
-  }).join("");
+  const renderRows = () => {
+    const moreRow = list.length > 20
+      ? `<tr class="synergy-more-row"><td colspan="14">
+          <button class="btn btn-sm" id="synergy-toggle-all-btn">
+            ${state.synergyShowAll ? `Show top 20` : `Show all ${list.length} candidates`}
+          </button>
+        </td></tr>`
+      : "";
+    tbody.innerHTML = visibleList.map((c, idx) => {
+      const noteBits = [];
+      if (c.tags?.length) noteBits.push(c.tags.join(", "));
+      if (c.pitNotes) noteBits.push(c.pitNotes);
+      const noteText = noteBits.join(" · ") || "—";
+      const fitPct = fitPctMap.get(c.teamnum) ?? 50;
+      return `<tr class="${c.picked || c.tier === "DNP" ? "is-dnp-row" : ""}" data-syn-row="${c.teamnum}">
+        <td class="center mono" style="color:var(--ink-muted);">${idx + 1}</td>
+        <td class="left">
+          <button class="team-link" data-open-team="${c.teamnum}">${c.teamnum}</button>
+          ${c.tier ? `<span class="tier-badge tier-${esc(c.tier)}" style="margin-left:3px;">${esc(c.tier)}</span>` : ""}
+          <span style="font-size:0.8em; color:var(--ink-muted); margin-left:4px;">${esc(truncName(c.nickname, 20))}</span>
+          ${c.picked ? `<span class="tier-badge tier-B" style="margin-left:4px;">PICKED</span>` : ""}
+        </td>
+        <td class="mono">${c.officialRank ? `#${c.officialRank}` : "—"}</td>
+        <td class="cell-strong">${c.opr != null ? fmtNum(c.opr, 1) : "—"}</td>
+        <td class="mono" style="color:${c.ccwm > 15 ? "var(--green)" : (c.ccwm < -25 ? "var(--danger)" : "var(--ink-secondary)")};">${c.ccwm != null ? `${c.ccwm > 0 ? "+" : ""}${fmtNum(c.ccwm, 0)}` : "—"}</td>
+        <td class="mono">${c.scoutAvg != null ? fmtNum(c.scoutAvg, 1) : "—"}</td>
+        <td class="mono">${c.scoutLast3 != null ? fmtNum(c.scoutLast3, 1) : "—"}</td>
+        <td class="mono">${c.autoAvg != null ? fmtNum(c.autoAvg, 1) : "—"}</td>
+        <td class="mono">${c.teleAvg != null ? fmtNum(c.teleAvg, 1) : "—"}</td>
+        <td class="mono">${c.endgameRate != null ? `${Math.round(c.endgameRate)}%` : "—"}</td>
+        <td class="cell-strong">${c.combinedOpr != null ? fmtNum(c.combinedOpr, 1) : (c.combinedScout != null ? fmtNum(c.combinedScout, 1) : "—")}</td>
+        <td class="pct-cell ${pctBandClass(fitPct)}" data-tip-title="Team ${c.teamnum} · Partner Fit" data-tip-desc="${pctBandLabel(fitPct)} among candidates (Fit ${fmtNum(c.synergyScore, 0)})">${fmtNum(c.synergyScore, 0)}</td>
+        <td class="left" style="font-size:0.8em; color:var(--ink-secondary); max-width:200px; overflow:hidden; text-overflow:ellipsis;" title="${esc(noteText)}">${esc(truncName(noteText, 34))}</td>
+        <td class="center"><div class="action-group">
+          ${c.scoutMatches > 0 && captainNum && teamByNum(captainNum) ? `<button class="btn btn-sm" data-syn-vs="${c.teamnum}" title="Compare with Team ${captainNum}">Cmp</button>` : ""}
+          <button class="btn btn-icon" data-syn-pick="${c.teamnum}" title="Add Team ${c.teamnum} to Pick List">+</button>
+        </div></td>
+      </tr>`;
+    }).join("") + moreRow;
+  };
+
+  if (animateFlip) animateTableFlip(tbody, "data-syn-row", renderRows);
+  else renderRows();
+
+  const toggleAllBtn = document.getElementById("synergy-toggle-all-btn");
+  if (toggleAllBtn) {
+    toggleAllBtn.onclick = () => {
+      state.synergyShowAll = !state.synergyShowAll;
+      renderSynergyTable();
+    };
+  }
 
   tbody.querySelectorAll("[data-open-team]").forEach((b) => { b.onclick = () => openTeamBreakdown(Number(b.dataset.openTeam)); });
   tbody.querySelectorAll("[data-syn-pick]").forEach((b) => { b.onclick = () => addTeamToActivePickList(Number(b.dataset.synPick)); });
@@ -1761,6 +2044,7 @@ function renderSynergyTable() {
       state.compareTeams = [captainNum, Number(b.dataset.synVs)];
       localStorage.setItem("sc_compare", JSON.stringify(state.compareTeams));
       state.compareSubtab = "teams";
+      window.scrollTo(0, 0);
       renderHeader();
       renderCompareSection();
     };
@@ -1932,6 +2216,52 @@ function renderMatchLogContent() {
     </div>
   `;
 
+  const buildMatchExpandRowHtml = (m) => {
+    const ytHref = matchYoutubeHref(m.matchKey, m.videoKey);
+    const ytBtn = m.hasVideo
+      ? `<a class="btn btn-sm btn-yt" href="${esc(ytHref)}" target="_blank" rel="noopener noreferrer" data-tip-title="Open on YouTube" data-tip-desc="Jump straight to this match's official YouTube video in a new tab.">YT ↗</a>`
+      : "";
+    return `<tr class="match-expand-row" data-expand-for="${esc(m.matchKey)}"><td colspan="7"><div class="match-expand-inner">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px; flex-wrap:wrap; gap:6px;">
+        <strong style="font-size:0.84em;">${esc(m.label)} — Official API vs Our Scouted Entries</strong>
+        <div style="display:flex; gap:6px;">
+          <button class="btn btn-sm" data-prep-match="${esc(m.matchKey)}">Open 3v3 Strategy Prep</button>
+          <button class="btn btn-sm btn-watch" data-watch-match="${esc(m.matchKey)}">▶ Open Video &amp; Official Breakdown</button>
+          ${ytBtn}
+        </div>
+      </div>
+      <div class="match-expand-grid">
+        ${m.scoutedRecords.map((sr) => `
+          <div class="scout-card side-${esc(sr.side)}">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+              <div>
+                <span class="alliance-pill alliance-${esc(sr.side)}">${esc(sr.side)}</span>
+                <button class="team-link" style="margin-left:5px;" data-open-team="${sr.teamnum}">Team ${sr.teamnum}</button>
+              </div>
+              <div style="display:flex; align-items:center; gap:6px;">
+                <strong class="mono">${fmtNum(sr.total, 0)} pts</strong>
+                <button class="btn btn-sm" data-view-raw="${sr.id}" title="View raw .txt file">View .txt</button>
+              </div>
+            </div>
+            <div class="mono" style="font-size:0.78em; color:var(--ink-secondary);">
+              Auto ${fmtNum(sr.phasePoints?.auto ?? 0, 0)} · Tele ${fmtNum(sr.phasePoints?.teleop ?? 0, 0)} · End ${fmtNum(sr.phasePoints?.endgame ?? 0, 0)} · Scouter: ${esc(sr.scoutername)}
+            </div>
+            <div style="font-size:0.84em;">${esc(sr.notes || "No notes recorded.")}</div>
+          </div>
+        `).join("")}
+      </div>
+    </div></td></tr>`;
+  };
+
+  const wireExpandRowEvents = (container) => {
+    container.querySelectorAll("[data-open-team]").forEach((b) => { b.onclick = () => openTeamBreakdown(Number(b.dataset.openTeam)); });
+    container.querySelectorAll("[data-watch-match]").forEach((b) => { b.onclick = () => openMatchVideoModal(b.dataset.watchMatch); });
+    container.querySelectorAll("[data-prep-match]").forEach((b) => { b.onclick = () => openStrategyForMatch(b.dataset.prepMatch); });
+    container.querySelectorAll("[data-view-raw]").forEach((b) => { b.onclick = () => openRecordRawModal(Number(b.dataset.viewRaw)); });
+  };
+
+  const filteredByKey = new Map(filtered.map((m) => [m.matchKey, m]));
+
   tbody.innerHTML = filtered.map((m) => {
     const scoutedSet = new Set(m.scoutedTeams || []);
     const showActual = m.status === "completed" || (m.simulatedUpcoming && state.revealActual && m.actualRedScore !== null);
@@ -1987,7 +2317,7 @@ function renderMatchLogContent() {
           ${m.scoutedCount} scouted
           ${m.scoutedRedSum != null ? `· R:${fmtNum(m.scoutedRedSum, 0)}` : ""}
           ${m.scoutedBlueSum != null ? `B:${fmtNum(m.scoutedBlueSum, 0)}` : ""}
-          <span>${isExpanded ? "▴" : "▾"}</span>
+          <span data-expand-caret>${isExpanded ? "▴" : "▾"}</span>
         </button>`
       : `<span style="font-size:0.8em; color:var(--ink-muted);">—</span>`;
 
@@ -2008,57 +2338,34 @@ function renderMatchLogContent() {
       <td class="center">${scoreHtml}</td>
       <td>${predHtml}</td>
       <td>${scoutCell}</td>
-      <td class="center"><div style="display:inline-flex; gap:4px;">${prepBtn}${videoBtn}${ytBtn}</div></td>
+      <td class="center"><div class="action-group">${prepBtn}${videoBtn}${ytBtn}</div></td>
     </tr>`;
 
     if (!isExpanded || m.scoutedCount === 0) return mainRow;
-
-    const expandRow = `<tr class="match-expand-row"><td colspan="7">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px; flex-wrap:wrap; gap:6px;">
-        <strong style="font-size:0.84em;">${esc(m.label)} — Official API vs Our Scouted Entries</strong>
-        <div style="display:flex; gap:6px;">
-          <button class="btn btn-sm" data-prep-match="${esc(m.matchKey)}">Open 3v3 Strategy Prep</button>
-          <button class="btn btn-sm btn-watch" data-watch-match="${esc(m.matchKey)}">▶ Open Video &amp; Official Breakdown</button>
-          ${ytBtn}
-        </div>
-      </div>
-      <div class="match-expand-grid">
-        ${m.scoutedRecords.map((sr) => `
-          <div class="scout-card side-${esc(sr.side)}">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-              <div>
-                <span class="alliance-pill alliance-${esc(sr.side)}">${esc(sr.side)}</span>
-                <button class="team-link" style="margin-left:5px;" data-open-team="${sr.teamnum}">Team ${sr.teamnum}</button>
-              </div>
-              <div style="display:flex; align-items:center; gap:6px;">
-                <strong class="mono">${fmtNum(sr.total, 0)} pts</strong>
-                <button class="btn btn-sm" data-view-raw="${sr.id}" title="View raw .txt file">View .txt</button>
-              </div>
-            </div>
-            <div class="mono" style="font-size:0.78em; color:var(--ink-secondary);">
-              Auto ${fmtNum(sr.phasePoints?.auto ?? 0, 0)} · Tele ${fmtNum(sr.phasePoints?.teleop ?? 0, 0)} · End ${fmtNum(sr.phasePoints?.endgame ?? 0, 0)} · Scouter: ${esc(sr.scoutername)}
-            </div>
-            <div style="font-size:0.84em;">${esc(sr.notes || "No notes recorded.")}</div>
-          </div>
-        `).join("")}
-      </div>
-    </td></tr>`;
-
-    return mainRow + expandRow;
+    return mainRow + buildMatchExpandRowHtml(m);
   }).join("");
 
-  tbody.querySelectorAll("[data-open-team]").forEach((b) => { b.onclick = () => openTeamBreakdown(Number(b.dataset.openTeam)); });
+  wireExpandRowEvents(tbody);
   tbody.querySelectorAll("[data-toggle-expand]").forEach((b) => {
     b.onclick = () => {
       const k = b.dataset.toggleExpand;
-      if (state.expandedMatchKeys.has(k)) state.expandedMatchKeys.delete(k);
-      else state.expandedMatchKeys.add(k);
-      renderMatchLogContent();
+      const tr = b.closest("tr");
+      const caret = b.querySelector("[data-expand-caret]");
+      const existingNext = tr?.nextElementSibling;
+      if (state.expandedMatchKeys.has(k)) {
+        state.expandedMatchKeys.delete(k);
+        if (existingNext?.classList.contains("match-expand-row")) existingNext.remove();
+        if (caret) caret.textContent = "▾";
+      } else {
+        const mObj = filteredByKey.get(k);
+        if (!mObj || mObj.scoutedCount === 0) return;
+        state.expandedMatchKeys.add(k);
+        tr.insertAdjacentHTML("afterend", buildMatchExpandRowHtml(mObj));
+        if (tr.nextElementSibling) wireExpandRowEvents(tr.nextElementSibling);
+        if (caret) caret.textContent = "▴";
+      }
     };
   });
-  tbody.querySelectorAll("[data-watch-match]").forEach((b) => { b.onclick = () => openMatchVideoModal(b.dataset.watchMatch); });
-  tbody.querySelectorAll("[data-prep-match]").forEach((b) => { b.onclick = () => openStrategyForMatch(b.dataset.prepMatch); });
-  tbody.querySelectorAll("[data-view-raw]").forEach((b) => { b.onclick = () => openRecordRawModal(Number(b.dataset.viewRaw)); });
   tbody.querySelectorAll("tr[data-match-row]").forEach((tr) => {
     tr.addEventListener("contextmenu", (e) => {
       const mk = tr.dataset.matchRow;
@@ -2203,6 +2510,25 @@ function renderRawTable() {
   });
 }
 
+function getOrderedMatchKeys() {
+  if (state.matchData?.matches?.length) {
+    return state.matchData.matches.map((m) => m.matchKey);
+  }
+  return Object.entries(state.qualMatchMap || {})
+    .sort((a, b) => Number(a[0]) - Number(b[0]))
+    .map(([, m]) => m.matchKey)
+    .filter(Boolean);
+}
+
+function stepVideoMatch(delta) {
+  if (!state.activeVideoMatchKey) return;
+  const keys = getOrderedMatchKeys();
+  const idx = keys.indexOf(state.activeVideoMatchKey);
+  if (idx < 0) return;
+  const next = keys[idx + delta];
+  if (next) openMatchVideoModal(next);
+}
+
 // In-app match video & breakdown modal
 async function openMatchVideoModal(matchKey) {
   const modal = document.getElementById("video-modal");
@@ -2212,6 +2538,24 @@ async function openMatchVideoModal(matchKey) {
   const prepBtn = document.getElementById("video-prep-btn");
   const ytLink = document.getElementById("video-yt-link");
   const tbaLink = document.getElementById("video-tba-link");
+  const stepGroup = document.getElementById("video-stepper-group");
+  const prevBtn = document.getElementById("video-prev-btn");
+  const nextBtn = document.getElementById("video-next-btn");
+
+  state.activeVideoMatchKey = matchKey;
+  const keys = getOrderedMatchKeys();
+  const curIdx = keys.indexOf(matchKey);
+  if (stepGroup && prevBtn && nextBtn) {
+    if (curIdx >= 0 && keys.length > 1) {
+      stepGroup.style.display = "";
+      prevBtn.disabled = curIdx <= 0;
+      nextBtn.disabled = curIdx >= keys.length - 1;
+      prevBtn.onclick = () => stepVideoMatch(-1);
+      nextBtn.onclick = () => stepVideoMatch(1);
+    } else {
+      stepGroup.style.display = "none";
+    }
+  }
 
   titleEl.textContent = `Loading ${matchKey}…`;
   scoreEl.textContent = "";
@@ -2223,6 +2567,7 @@ async function openMatchVideoModal(matchKey) {
 
   try {
     const res = await apiFetch(`/api/event/match/${encodeURIComponent(matchKey)}/detail`);
+    if (state.activeVideoMatchKey !== matchKey) return;
     const m = res.match;
     const tinfo = res.teamInfo || {};
     const scouts = res.scoutedRecords || [];
@@ -2390,6 +2735,7 @@ async function openMatchVideoModal(matchKey) {
 }
 
 function closeMatchVideoModal() {
+  state.activeVideoMatchKey = null;
   const iframe = document.getElementById("match-yt-iframe");
   if (iframe) iframe.src = "about:blank";
   document.getElementById("video-modal-body").innerHTML = "";
@@ -2466,11 +2812,12 @@ async function openExportPreviewModal(initialKind = "records_txt") {
     titleEl.textContent = "Loading export preview…";
     codeEl.textContent = "";
     try {
-      const res = await apiFetch(`/api/export/preview/${kind}`);
+      const qs = kind === "teams_csv" && state.excludeOutliers ? "?exclude_outliers=1" : "";
+      const res = await apiFetch(`/api/export/preview/${kind}${qs}`);
       titleEl.textContent = res.filename;
       subEl.textContent = `${res.lineCount} line(s)`;
       codeEl.textContent = res.content || "(empty)";
-      dlBtn.href = res.downloadUrl;
+      dlBtn.href = `${res.downloadUrl}${qs}`;
       dlBtn.style.display = "";
     } catch (err) {
       titleEl.textContent = "Preview failed";
@@ -2500,11 +2847,13 @@ function renderPickDock() {
 
   const active = activePickList();
   const listEl = document.getElementById("pick-dock-list");
+  const prevScrollTop = listEl.scrollTop;
   document.getElementById("pick-rename-input").value = active ? active.name : "";
   document.getElementById("pick-hide-picked").checked = state.hidePicked;
 
   if (!active) {
     listEl.innerHTML = `<div class="empty-state">Click "+ New" to create a pick list.</div>`;
+    renderPickPool(null);
     return;
   }
 
@@ -2514,21 +2863,25 @@ function renderPickDock() {
     listEl.innerHTML = active.items.map((item, idx) => {
       const t = teamByNum(item.teamnum);
       const off = officialTeamByNum(item.teamnum);
+      const tm = teamMetaByNum(item.teamnum);
       const bits = [];
       if (t) bits.push(`Avg ${fmtNum(t.primaryMean)}`);
       if (off?.opr != null) bits.push(`OPR ${fmtNum(off.opr, 1)}`);
       if (off?.officialRank) bits.push(`#${off.officialRank}`);
       if (t) bits.push(`n=${t.activeMatches}`);
       const sub = bits.length ? bits.join(" · ") : "No data";
-      const tierBadge = t?.tier ? `<span class="tier-badge tier-${esc(t.tier)}" style="margin-left:3px;">${esc(t.tier)}</span>` : "";
-      const noteText = t?.pitNotes || item.note || (t?.tags?.length ? t.tags.join(", ") : "");
+      const tier = t?.tier || tm?.tier || "";
+      const tierBadge = tier ? `<span class="tier-badge tier-${esc(tier)}" style="margin-left:3px;">${esc(tier)}</span>` : "";
+      const customNote = (item.note || "").trim();
+      const fallbackNote = t?.pitNotes || tm?.pitNotes || (t?.tags?.length ? t.tags.join(", ") : "");
+      const displayNote = customNote || fallbackNote;
       return `<div class="pick-item${item.picked ? " is-picked" : ""}" draggable="true" data-idx="${idx}">
         <span class="pick-rank">${idx + 1}</span>
         <span class="drag-grip" title="Drag to reorder">⋮⋮</span>
         <div class="pick-item-info">
           <div><button class="team-link pick-team-btn" data-open-team="${item.teamnum}">${item.teamnum}</button>${tierBadge}</div>
           <span class="pick-item-sub">${esc(sub)}</span>
-          ${noteText ? `<span class="pick-item-note" title="${esc(noteText)}">${esc(noteText)}</span>` : ""}
+          <button type="button" class="pick-note-btn${displayNote ? "" : " empty"}" data-edit-note="${idx}" title="${esc(displayNote || "Click to add note")}">${esc(displayNote || "+ note")}</button>
         </div>
         <div style="display:flex; gap:3px; align-items:center;">
           <button class="btn btn-icon" data-up="${idx}" ${idx === 0 ? "disabled" : ""} title="Move up">↑</button>
@@ -2541,20 +2894,99 @@ function renderPickDock() {
   }
 
   let dragIdx = null;
+  let dropAfter = false;
+  const clearDropHints = () => {
+    listEl.querySelectorAll(".pick-item").forEach((r) => r.classList.remove("drag-over-top", "drag-over-bottom"));
+  };
   listEl.querySelectorAll(".pick-item").forEach((row) => {
-    row.addEventListener("dragstart", () => { dragIdx = Number(row.dataset.idx); row.classList.add("dragging"); });
-    row.addEventListener("dragend", () => { row.classList.remove("dragging"); listEl.querySelectorAll(".pick-item").forEach((r) => r.classList.remove("drag-over")); });
-    row.addEventListener("dragover", (e) => { e.preventDefault(); row.classList.add("drag-over"); });
-    row.addEventListener("dragleave", () => row.classList.remove("drag-over"));
+    row.addEventListener("dragstart", (e) => {
+      if (e.target.closest?.("input, button")) {
+        e.preventDefault();
+        return;
+      }
+      dragIdx = Number(row.dataset.idx);
+      row.classList.add("dragging");
+      if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+    });
+    row.addEventListener("dragend", () => {
+      row.classList.remove("dragging");
+      clearDropHints();
+      dragIdx = null;
+    });
+    row.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      const targetIdx = Number(row.dataset.idx);
+      if (dragIdx === null || dragIdx === targetIdx) {
+        clearDropHints();
+        return;
+      }
+      const rect = row.getBoundingClientRect();
+      dropAfter = e.clientY > rect.top + rect.height / 2;
+      clearDropHints();
+      row.classList.add(dropAfter ? "drag-over-bottom" : "drag-over-top");
+    });
+    row.addEventListener("dragleave", (e) => {
+      if (!row.contains(e.relatedTarget)) {
+        row.classList.remove("drag-over-top", "drag-over-bottom");
+      }
+    });
     row.addEventListener("drop", async (e) => {
       e.preventDefault();
-      const target = Number(row.dataset.idx);
-      if (dragIdx === null || dragIdx === target) return;
+      const targetIdx = Number(row.dataset.idx);
+      const insertAfter = dropAfter;
+      clearDropHints();
+      if (dragIdx === null || dragIdx === targetIdx) return;
       const copy = [...active.items];
       const [moved] = copy.splice(dragIdx, 1);
-      copy.splice(target, 0, moved);
-      await savePickItems(active, copy);
+      let dest = insertAfter ? targetIdx + 1 : targetIdx;
+      if (dragIdx < dest) dest -= 1;
+      dest = Math.max(0, Math.min(copy.length, dest));
+      copy.splice(dest, 0, moved);
+      dragIdx = null;
+      try {
+        await savePickItems(active, copy);
+      } catch (err) {
+        showToast(err.message, true);
+      }
     });
+  });
+
+  listEl.querySelectorAll("[data-edit-note]").forEach((btn) => {
+    btn.onclick = () => {
+      const i = Number(btn.dataset.editNote);
+      const curItem = active.items[i];
+      if (!curItem) return;
+      const input = document.createElement("input");
+      input.type = "text";
+      input.className = "pick-note-inline";
+      input.value = curItem.note || "";
+      input.placeholder = "Pick note…";
+      btn.replaceWith(input);
+      input.focus();
+      input.select();
+      let done = false;
+      const commit = async () => {
+        if (done) return;
+        done = true;
+        const val = input.value.trim();
+        if (val === (curItem.note || "")) {
+          renderPickDock();
+          return;
+        }
+        const copy = active.items.map((it, idx) => (idx === i ? { ...it, note: val } : it));
+        try {
+          await savePickItems(active, copy);
+        } catch (err) {
+          showToast(err.message, true);
+          renderPickDock();
+        }
+      };
+      input.onblur = commit;
+      input.onkeydown = (ev) => {
+        if (ev.key === "Enter") { ev.preventDefault(); commit(); }
+        else if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); done = true; renderPickDock(); }
+      };
+    };
   });
 
   listEl.querySelectorAll("[data-open-team]").forEach((b) => { b.onclick = () => openTeamBreakdown(Number(b.dataset.openTeam)); });
@@ -2563,7 +2995,7 @@ function renderPickDock() {
       const i = Number(b.dataset.up);
       const copy = [...active.items];
       [copy[i - 1], copy[i]] = [copy[i], copy[i - 1]];
-      await savePickItems(active, copy);
+      try { await savePickItems(active, copy); } catch (err) { showToast(err.message, true); }
     };
   });
   listEl.querySelectorAll("[data-dn]").forEach((b) => {
@@ -2571,28 +3003,56 @@ function renderPickDock() {
       const i = Number(b.dataset.dn);
       const copy = [...active.items];
       [copy[i + 1], copy[i]] = [copy[i], copy[i + 1]];
-      await savePickItems(active, copy);
+      try { await savePickItems(active, copy); } catch (err) { showToast(err.message, true); }
     };
   });
   listEl.querySelectorAll("[data-strike]").forEach((b) => {
     b.onclick = async () => {
       const i = Number(b.dataset.strike);
-      const copy = active.items.map((it, idx) => (idx === i ? { ...it, picked: !it.picked } : it));
-      await savePickItems(active, copy);
+      const prevItems = active.items.map((it) => ({ ...it }));
+      const tn = prevItems[i]?.teamnum;
+      const copy = prevItems.map((it, idx) => (idx === i ? { ...it, picked: !it.picked } : it));
+      try {
+        await savePickItems(active, copy);
+        showToast(copy[i].picked ? `Struck Team ${tn}` : `Restored Team ${tn}`, {
+          actionLabel: "Undo",
+          duration: 5000,
+          onAction: async () => {
+            try { await savePickItems(active, prevItems); } catch (err) { showToast(err.message, true); }
+          },
+        });
+      } catch (err) { showToast(err.message, true); }
     };
   });
   listEl.querySelectorAll("[data-rm]").forEach((b) => {
     b.onclick = async () => {
       const i = Number(b.dataset.rm);
-      const copy = active.items.filter((_, idx) => idx !== i);
-      await savePickItems(active, copy);
+      const prevItems = active.items.map((it) => ({ ...it }));
+      const tn = prevItems[i]?.teamnum;
+      const copy = prevItems.filter((_, idx) => idx !== i);
+      try {
+        await savePickItems(active, copy);
+        showToast(`Removed Team ${tn} from ${active.name}`, {
+          actionLabel: "Undo",
+          duration: 5000,
+          onAction: async () => {
+            try { await savePickItems(active, prevItems); } catch (err) { showToast(err.message, true); }
+          },
+        });
+      } catch (err) { showToast(err.message, true); }
     };
   });
 
+  listEl.scrollTop = prevScrollTop;
   renderPickPool(active);
 }
 
 function renderPickPool(active) {
+  const poolEl = document.getElementById("pick-pool-items");
+  if (!active) {
+    poolEl.innerHTML = `<div style="grid-column:1 / -1; font-size:0.78em; color:var(--ink-muted); padding:6px 2px;">Create a pick list to add teams.</div>`;
+    return;
+  }
   const q = document.getElementById("pool-search").value.trim().toLowerCase();
   const inList = new Set(active.items.map((i) => i.teamnum));
   const merged = new Map();
@@ -2602,7 +3062,6 @@ function renderPickPool(active) {
   });
   const teams = Array.from(merged.values()).filter((t) => !q || String(t.teamnum).includes(q));
 
-  const poolEl = document.getElementById("pick-pool-items");
   poolEl.innerHTML = teams.map((t) => {
     const added = inList.has(t.teamnum);
     return `<button class="pool-chip" data-pool-add="${t.teamnum}" ${added ? "disabled" : ""}>
@@ -2628,13 +3087,20 @@ async function savePickItems(list, items) {
 
 async function addTeamToActivePickList(teamnum) {
   const active = activePickList();
-  if (!active) return;
+  if (!active) {
+    showToast('Create a pick list first ("+ New").', true);
+    return;
+  }
   if (active.items.some((i) => i.teamnum === teamnum)) {
     showToast(`Team ${teamnum} is already on ${active.name}`);
     return;
   }
-  await savePickItems(active, [...active.items, { teamnum, picked: false, note: "" }]);
-  showToast(`Added Team ${teamnum} to ${active.name}`);
+  try {
+    await savePickItems(active, [...active.items, { teamnum, picked: false, note: "" }]);
+    showToast(`Added Team ${teamnum} to ${active.name}`);
+  } catch (err) {
+    showToast(err.message, true);
+  }
 }
 
 // Point click popover
@@ -2655,15 +3121,168 @@ function showPointPopover(nativeEvent, points, metricLabel) {
     </div>
   `).join("");
 
-  const x = Math.min((nativeEvent?.clientX || 120) + 12, window.innerWidth - 395);
-  const y = Math.min((nativeEvent?.clientY || 120) + 12, window.innerHeight - 260);
-  pop.style.left = `${Math.max(12, x)}px`;
-  pop.style.top = `${Math.max(12, y)}px`;
   pop.classList.add("open");
+  const pw = pop.offsetWidth || 380;
+  const ph = pop.offsetHeight || 220;
+  const x = Math.min((nativeEvent?.clientX || 120) + 12, window.innerWidth - pw - 12);
+  const y = Math.min((nativeEvent?.clientY || 120) + 12, window.innerHeight - ph - 12);
+  pop.style.left = `${Math.max(12, Math.round(x))}px`;
+  pop.style.top = `${Math.max(12, Math.round(y))}px`;
 }
 
 function closePointPopover() {
   document.getElementById("point-popover").classList.remove("open");
+}
+
+// Quick jump command palette (Cmd/Ctrl+K)
+function openCommandPalette() {
+  hideTooltip();
+  closeRowContextMenu();
+  state.cmdOpen = true;
+  state.cmdIndex = 0;
+  const modal = document.getElementById("cmd-palette");
+  const input = document.getElementById("cmd-input");
+  input.value = "";
+  modal.classList.add("open");
+  renderCommandPalette("");
+  requestAnimationFrame(() => input.focus());
+}
+
+function closeCommandPalette() {
+  state.cmdOpen = false;
+  document.getElementById("cmd-palette").classList.remove("open");
+}
+
+function buildCommandItems(query) {
+  const q = query.trim().toLowerCase();
+  const out = [];
+
+  // 1. Teams
+  const seenTeams = new Set();
+  const teamEntries = [];
+  (state.overview?.teams || []).forEach((t) => {
+    seenTeams.add(t.teamnum);
+    const off = t.official || officialTeamByNum(t.teamnum);
+    const hay = `${t.teamnum} team ${t.teamnum} ${t.nickname || ""} ${t.tier || ""} ${(t.tags || []).join(" ")}`.toLowerCase();
+    if (!q || hay.includes(q)) {
+      const subBits = [`Avg ${fmtNum(t.primaryMean)}`];
+      if (off?.officialRank) subBits.push(`#${off.officialRank}`);
+      if (t.tier) subBits.push(t.tier);
+      teamEntries.push({
+        group: "Teams",
+        label: `Team ${t.teamnum}${t.nickname ? ` · ${truncName(t.nickname, 26)}` : ""}`,
+        sub: subBits.join(" · "),
+        score: String(t.teamnum) === q ? 100 : (String(t.teamnum).startsWith(q) ? 80 : 50),
+        run: () => openTeamBreakdown(t.teamnum),
+      });
+    }
+  });
+  Object.values(state.officialTeams || {}).forEach((o) => {
+    if (seenTeams.has(o.teamnum)) return;
+    const hay = `${o.teamnum} team ${o.teamnum} ${o.nickname || ""}`.toLowerCase();
+    if (!q || hay.includes(q)) {
+      teamEntries.push({
+        group: "Teams",
+        label: `Team ${o.teamnum}${o.nickname ? ` · ${truncName(o.nickname, 26)}` : ""}`,
+        sub: o.officialRank ? `#${o.officialRank} · Unscouted` : "Unscouted",
+        score: String(o.teamnum) === q ? 95 : (String(o.teamnum).startsWith(q) ? 75 : 40),
+        run: () => openTeamBreakdown(o.teamnum),
+      });
+    }
+  });
+  teamEntries.sort((a, b) => b.score - a.score);
+  out.push(...teamEntries.slice(0, q ? 8 : 5));
+
+  // 2. Matches (matches Q12, Quals 12, M12, SF, F1, or matchKey)
+  const matchSource = state.matchData?.matches?.length
+    ? state.matchData.matches
+    : Object.entries(state.qualMatchMap || {})
+      .sort((a, b) => Number(a[0]) - Number(b[0]))
+      .map(([mnum, m]) => ({
+        matchKey: m.matchKey,
+        label: m.label || `Quals ${mnum}`,
+        redTeams: m.redTeams || [],
+        blueTeams: m.blueTeams || [],
+        redScore: m.redScore,
+        blueScore: m.blueScore,
+        hasVideo: m.hasVideo,
+      }));
+  if (q && matchSource.length) {
+    const normQ = q.replace(/^q(\d+)$/i, "quals $1").replace(/^m(\d+)$/i, "quals $1");
+    const matchHits = matchSource.filter((m) => {
+      const hay = `${m.label} ${m.matchKey} q${m.label.replace(/\D+/g, "")} ${m.redTeams.join(" ")} ${m.blueTeams.join(" ")}`.toLowerCase();
+      return hay.includes(q) || hay.includes(normQ);
+    });
+    matchHits.slice(0, 6).forEach((m) => {
+      const scStr = m.redScore != null ? `${m.redScore}–${m.blueScore}` : "Upcoming";
+      out.push({
+        group: "Matches",
+        label: `${m.label} (${m.redTeams.join(",")} vs ${m.blueTeams.join(",")})`,
+        sub: `${scStr}${m.hasVideo ? " · ▶" : ""}`,
+        run: () => openMatchVideoModal(m.matchKey),
+      });
+    });
+  }
+
+  // 3. Quick Actions
+  const actions = [
+    { label: "Dashboard — All Teams", sub: "1", kw: "dashboard table teams home", run: () => { state.activeTeam = null; switchView("dashboard"); } },
+    { label: "Compare Teams", sub: "2", kw: "compare charts overlay", run: () => { state.compareSubtab = "teams"; switchView("compare"); } },
+    { label: "3v3 Matchup & Partner Finder", sub: "Strategy", kw: "matchup 3v3 synergy partner alliance strategy", run: () => { state.compareSubtab = "strategy"; switchView("compare"); } },
+    { label: "Match Log & Video", sub: "3", kw: "matches video youtube schedule predictions", run: () => { state.matchesSubtab = "log"; switchView("matches"); } },
+    { label: "Raw Files (.txt)", sub: "Data", kw: "raw txt files records export", run: () => { state.matchesSubtab = "raw"; switchView("matches"); } },
+    { label: state.pickDockOpen ? "Hide Pick List" : "Open Pick List", sub: "L", kw: "pick list dock alliance", run: () => document.getElementById("toggle-picklist-btn").click() },
+    { label: "Sync FRC Event / Upload Files", sub: "Sync", kw: "sync tba statbotics upload import event", run: () => openUploadModal() },
+    { label: "Open Settings", sub: "C", kw: "settings customize weights accent outliers", run: () => openCustomizeDrawer() },
+    { label: `Switch to ${state.theme === "dark" ? "Light" : "Dark"} Theme`, sub: "T", kw: "theme dark light mode", run: () => document.getElementById("toggle-theme-btn").click() },
+    { label: state.density === "projector" ? "Standard Text Size" : "Big Text (Projector Mode)", sub: "P", kw: "projector big text density compact", run: () => {
+      state.density = state.density === "projector" ? "normal" : "projector";
+      localStorage.setItem("sc_density", state.density);
+      localStorage.setItem("sc_projector", state.density === "projector" ? "on" : "off");
+      applyDisplayPrefs();
+      renderActiveView();
+    } },
+  ];
+  actions
+    .filter((a) => !q || `${a.label} ${a.kw}`.toLowerCase().includes(q))
+    .slice(0, q ? 6 : 5)
+    .forEach((a) => out.push({ group: "Actions", label: a.label, sub: a.sub, run: a.run }));
+
+  return out;
+}
+
+function renderCommandPalette(query) {
+  state.cmdItems = buildCommandItems(query);
+  if (state.cmdIndex >= state.cmdItems.length) state.cmdIndex = Math.max(0, state.cmdItems.length - 1);
+  const listEl = document.getElementById("cmd-list");
+  if (state.cmdItems.length === 0) {
+    listEl.innerHTML = `<div class="empty-state" style="padding:20px;">No matches for "${esc(query)}".</div>`;
+    return;
+  }
+  let lastGroup = "";
+  listEl.innerHTML = state.cmdItems.map((item, idx) => {
+    const hdr = item.group !== lastGroup ? `<div class="cmd-group-lbl">${esc(item.group)}</div>` : "";
+    lastGroup = item.group;
+    return `${hdr}<button type="button" class="cmd-item${idx === state.cmdIndex ? " active" : ""}" data-cmd-idx="${idx}" role="option" aria-selected="${idx === state.cmdIndex}">
+      <span>${esc(item.label)}</span>
+      <span class="cmd-item-sub">${esc(item.sub || "")}</span>
+    </button>`;
+  }).join("");
+
+  listEl.querySelectorAll("[data-cmd-idx]").forEach((btn) => {
+    btn.onmouseenter = () => {
+      state.cmdIndex = Number(btn.dataset.cmdIdx);
+      listEl.querySelectorAll(".cmd-item").forEach((n, i) => {
+        n.classList.toggle("active", i === state.cmdIndex);
+        n.setAttribute("aria-selected", String(i === state.cmdIndex));
+      });
+    };
+    btn.onclick = () => {
+      const item = state.cmdItems[Number(btn.dataset.cmdIdx)];
+      closeCommandPalette();
+      item?.run?.();
+    };
+  });
 }
 
 // Settings drawer
@@ -2796,42 +3415,84 @@ function bindEvents() {
     }
   };
 
+  // Command palette bindings
+  document.getElementById("cmd-palette").onclick = (e) => { if (e.target.id === "cmd-palette") closeCommandPalette(); };
+  const cmdInput = document.getElementById("cmd-input");
+  cmdInput.oninput = (e) => {
+    state.cmdIndex = 0;
+    renderCommandPalette(e.target.value);
+  };
+  cmdInput.onkeydown = (e) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (!state.cmdItems.length) return;
+      state.cmdIndex = (state.cmdIndex + 1) % state.cmdItems.length;
+      renderCommandPalette(cmdInput.value);
+      document.querySelector(`#cmd-list [data-cmd-idx="${state.cmdIndex}"]`)?.scrollIntoView({ block: "nearest" });
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!state.cmdItems.length) return;
+      state.cmdIndex = (state.cmdIndex - 1 + state.cmdItems.length) % state.cmdItems.length;
+      renderCommandPalette(cmdInput.value);
+      document.querySelector(`#cmd-list [data-cmd-idx="${state.cmdIndex}"]`)?.scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const item = state.cmdItems[state.cmdIndex];
+      closeCommandPalette();
+      item?.run?.();
+    }
+  };
+
   document.getElementById("toggle-theme-btn").onclick = () => {
     state.theme = state.theme === "dark" ? "light" : "dark";
     localStorage.setItem("sc_theme", state.theme);
+    state.compareChartSig = "";
     applyDisplayPrefs();
     renderActiveView();
   };
 
   // Settings drawer controls
-  document.getElementById("cust-save-team-btn").onclick = async () => {
-    const raw = document.getElementById("cust-my-team").value.trim();
-    const res = await apiFetch("/api/settings/my_team", { method: "POST", body: { myTeam: raw } });
-    state.myTeam = res.myTeam || null;
-    if (state.myTeam) state.synergyCaptain = state.myTeam;
-    state.matchData = null;
-    state.synergyData = null;
-    showToast(res.message);
-    renderHeader();
-    renderPickDock();
-    renderActiveView();
+  const saveMyTeam = async () => {
+    try {
+      const raw = document.getElementById("cust-my-team").value.trim();
+      const res = await apiFetch("/api/settings/my_team", { method: "POST", body: { myTeam: raw } });
+      state.myTeam = res.myTeam || null;
+      if (state.myTeam) state.synergyCaptain = state.myTeam;
+      state.matchData = null;
+      state.synergyData = null;
+      showToast(res.message);
+      renderHeader();
+      renderPickDock();
+      renderActiveView();
+    } catch (err) {
+      showToast(err.message, true);
+    }
   };
+  document.getElementById("cust-save-team-btn").onclick = saveMyTeam;
+  document.getElementById("cust-my-team").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); saveMyTeam(); } };
+
   document.getElementById("cust-clear-team-btn").onclick = async () => {
-    const res = await apiFetch("/api/settings/my_team", { method: "POST", body: { myTeam: "" } });
-    state.myTeam = null;
-    state.matchData = null;
-    state.synergyData = null;
-    document.getElementById("cust-my-team").value = "";
-    showToast(res.message);
-    renderHeader();
-    renderPickDock();
-    renderActiveView();
+    try {
+      const res = await apiFetch("/api/settings/my_team", { method: "POST", body: { myTeam: "" } });
+      state.myTeam = null;
+      state.matchData = null;
+      state.synergyData = null;
+      document.getElementById("cust-my-team").value = "";
+      showToast(res.message);
+      renderHeader();
+      renderPickDock();
+      renderActiveView();
+    } catch (err) {
+      showToast(err.message, true);
+    }
   };
   document.querySelectorAll("#cust-accent-swatches .swatch-btn").forEach((b) => {
     b.onclick = () => {
       state.accent = b.dataset.accent;
       localStorage.setItem("sc_accent", state.accent);
+      state.compareChartSig = "";
       applyDisplayPrefs();
+      if (state.view === "compare" && state.compareSubtab === "teams") renderCompareView();
     };
   });
   document.querySelectorAll("#cust-density-tabs .seg-btn").forEach((b) => {
@@ -2839,6 +3500,7 @@ function bindEvents() {
       state.density = b.dataset.density;
       localStorage.setItem("sc_density", state.density);
       localStorage.setItem("sc_projector", state.density === "projector" ? "on" : "off");
+      state.compareChartSig = "";
       applyDisplayPrefs();
       renderActiveView();
     };
@@ -2890,15 +3552,29 @@ function bindEvents() {
   });
   document.getElementById("cust-seed-by-fit-btn").onclick = async () => {
     const active = activePickList();
-    if (!active) return;
+    if (!active) {
+      showToast('Create a pick list first ("+ New").', true);
+      return;
+    }
+    const prevItems = (active.items || []).map((it) => ({ ...it }));
     const rows = buildDashboardRows();
     const fMap = computeCustomFitMap(rows);
     const ordered = [...rows]
       .filter((r) => r.tier !== "DNP")
       .sort((a, b) => (fMap.get(b.teamnum) ?? 0) - (fMap.get(a.teamnum) ?? 0));
     const items = ordered.map((r) => ({ teamnum: r.teamnum, picked: false, note: `Fit ${fmtNum(fMap.get(r.teamnum), 1)}` }));
-    await savePickItems(active, items);
-    showToast(`Ranked ${active.name} by Fit`);
+    try {
+      await savePickItems(active, items);
+      showToast(`Ranked ${active.name} by Fit`, {
+        actionLabel: "Undo",
+        duration: 5000,
+        onAction: async () => {
+          try { await savePickItems(active, prevItems); } catch (err) { showToast(err.message, true); }
+        },
+      });
+    } catch (err) {
+      showToast(err.message, true);
+    }
   };
   document.getElementById("cust-reset-btn").onclick = async () => {
     state.theme = "dark";
@@ -2930,7 +3606,7 @@ function bindEvents() {
   document.querySelectorAll("#stat-mode-tabs .seg-btn").forEach((b) => {
     b.onclick = () => {
       state.statMode = b.dataset.stat;
-      renderDashboardTableView();
+      renderDashboardTableView(true);
     };
   });
   document.querySelectorAll("#dash-scope-tabs .seg-btn").forEach((b) => {
@@ -2939,7 +3615,26 @@ function bindEvents() {
       renderDashboardTableView();
     };
   });
-  document.getElementById("dash-search").oninput = (e) => { state.search = e.target.value; renderDashboardTableView(); };
+  const dashSearch = document.getElementById("dash-search");
+  dashSearch.oninput = (e) => {
+    state.search = e.target.value;
+    state.dashFocusIdx = -1;
+    renderDashboardTableView();
+  };
+  dashSearch.onkeydown = (e) => {
+    if (e.key === "Enter") {
+      const qNum = Number(dashSearch.value.trim());
+      if (Number.isInteger(qNum) && state.dashFilteredTeams.includes(qNum)) {
+        e.preventDefault();
+        dashSearch.blur();
+        openTeamBreakdown(qNum);
+      } else if (state.dashFilteredTeams.length === 1) {
+        e.preventDefault();
+        dashSearch.blur();
+        openTeamBreakdown(state.dashFilteredTeams[0]);
+      }
+    }
+  };
   document.getElementById("dash-min-matches").onchange = (e) => { state.minMatches = Number(e.target.value); renderDashboardTableView(); };
   document.getElementById("dash-heat-btn").onclick = (e) => {
     state.heat = !state.heat;
@@ -3027,12 +3722,12 @@ function bindEvents() {
   };
   document.getElementById("synergy-captain-select").onchange = (e) => {
     state.synergyCaptain = Number(e.target.value) || null;
-    loadAndRenderSynergy();
+    loadAndRenderSynergy(true);
   };
   document.querySelectorAll("#synergy-mode-tabs .seg-btn").forEach((b) => {
     b.onclick = () => {
       state.synergyMode = b.dataset.synmode;
-      loadAndRenderSynergy();
+      loadAndRenderSynergy(true);
     };
   });
   document.getElementById("synergy-hide-picked").onchange = (e) => setHidePicked(e.target.checked);
@@ -3058,9 +3753,13 @@ function bindEvents() {
     loadAndRenderMatchLog();
   };
   document.getElementById("reveal-actual-check").onchange = (e) => { state.revealActual = e.target.checked; renderMatchLogContent(); };
-  document.getElementById("quick-sync-btn").onclick = () => {
+
+  const triggerQuickSync = () => {
     runEventSync(document.getElementById("quick-event-key").value.trim(), document.getElementById("quick-my-team").value.trim(), "", null);
   };
+  document.getElementById("quick-sync-btn").onclick = triggerQuickSync;
+  document.getElementById("quick-event-key").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); triggerQuickSync(); } };
+  document.getElementById("quick-my-team").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); triggerQuickSync(); } };
 
   document.getElementById("preview-export-txt-btn").onclick = () => openExportPreviewModal("records_txt");
   document.getElementById("preview-export-csv-btn").onclick = () => openExportPreviewModal("teams_csv");
@@ -3076,30 +3775,52 @@ function bindEvents() {
 
   // Pick list controls
   document.getElementById("pick-new-btn").onclick = async () => {
-    const res = await apiFetch("/api/pick_lists", { method: "POST", body: { name: `Pick List ${state.pickLists.length + 1}` } });
-    state.pickLists.push(res.pickList);
-    state.activePickListId = res.pickList.id;
-    renderHeader();
-    renderPickDock();
-    showToast("Created pick list");
+    try {
+      const res = await apiFetch("/api/pick_lists", { method: "POST", body: { name: `Pick List ${state.pickLists.length + 1}` } });
+      state.pickLists.push(res.pickList);
+      state.activePickListId = res.pickList.id;
+      renderHeader();
+      renderPickDock();
+      showToast("Created pick list");
+    } catch (err) {
+      showToast(err.message, true);
+    }
   };
   document.getElementById("pick-rename-input").onchange = async (e) => {
     const pl = activePickList();
     if (!pl) return;
-    const res = await apiFetch(`/api/pick_lists/${pl.id}`, { method: "PUT", body: { name: e.target.value } });
-    const idx = state.pickLists.findIndex((l) => l.id === pl.id);
-    if (idx >= 0) state.pickLists[idx] = res.pickList;
-    renderPickDock();
+    try {
+      const res = await apiFetch(`/api/pick_lists/${pl.id}`, { method: "PUT", body: { name: e.target.value } });
+      const idx = state.pickLists.findIndex((l) => l.id === pl.id);
+      if (idx >= 0) state.pickLists[idx] = res.pickList;
+      renderPickDock();
+    } catch (err) {
+      showToast(err.message, true);
+    }
   };
   document.getElementById("pick-seed-btn").onclick = async () => {
     const pl = activePickList();
-    if (!pl) return;
-    const res = await apiFetch(`/api/pick_lists/${pl.id}/seed`, { method: "POST", body: { metric: state.config.primaryMetric, excludeOutliers: state.excludeOutliers } });
-    const idx = state.pickLists.findIndex((l) => l.id === pl.id);
-    if (idx >= 0) state.pickLists[idx] = res.pickList;
-    renderHeader();
-    renderPickDock();
-    showToast("Ranked by Total Avg");
+    if (!pl) {
+      showToast('Create a pick list first ("+ New").', true);
+      return;
+    }
+    const prevItems = (pl.items || []).map((it) => ({ ...it }));
+    try {
+      const res = await apiFetch(`/api/pick_lists/${pl.id}/seed`, { method: "POST", body: { metric: state.config.primaryMetric, excludeOutliers: state.excludeOutliers } });
+      const idx = state.pickLists.findIndex((l) => l.id === pl.id);
+      if (idx >= 0) state.pickLists[idx] = res.pickList;
+      renderHeader();
+      renderPickDock();
+      showToast("Ranked by Total Avg", {
+        actionLabel: "Undo",
+        duration: 5000,
+        onAction: async () => {
+          try { await savePickItems(pl, prevItems); } catch (err) { showToast(err.message, true); }
+        },
+      });
+    } catch (err) {
+      showToast(err.message, true);
+    }
   };
   document.getElementById("pick-del-btn").onclick = () => {
     const pl = activePickList();
@@ -3119,8 +3840,7 @@ function bindEvents() {
     });
   };
   document.getElementById("pool-search").oninput = () => {
-    const pl = activePickList();
-    if (pl) renderPickPool(pl);
+    renderPickPool(activePickList());
   };
 
   // Event sync form
@@ -3134,10 +3854,14 @@ function bindEvents() {
     );
   };
   document.getElementById("clear-event-btn").onclick = async () => {
-    await apiFetch("/api/event/clear", { method: "POST" });
-    showToast("Cleared synced event");
-    await refreshAll();
-    closeUploadModal();
+    try {
+      await apiFetch("/api/event/clear", { method: "POST" });
+      showToast("Cleared synced event");
+      await refreshAll();
+      closeUploadModal();
+    } catch (err) {
+      showToast(err.message, true);
+    }
   };
 
   // Upload controls
@@ -3157,9 +3881,13 @@ function bindEvents() {
   dz.addEventListener("drop", (e) => { e.preventDefault(); dz.classList.remove("dragover"); uploadFiles(e.dataTransfer.files); });
 
   document.getElementById("rescan-uploads-btn").onclick = async () => {
-    const res = await apiFetch("/api/reload_uploads", { method: "POST" });
-    document.getElementById("upload-status").innerHTML = `<div class="status-box ok">${esc(res.message)}</div>`;
-    await refreshAll();
+    try {
+      const res = await apiFetch("/api/reload_uploads", { method: "POST" });
+      document.getElementById("upload-status").innerHTML = `<div class="status-box ok">${esc(res.message)}</div>`;
+      await refreshAll();
+    } catch (err) {
+      document.getElementById("upload-status").innerHTML = `<div class="status-box err">${esc(err.message)}</div>`;
+    }
   };
 
   document.getElementById("paste-import-btn").onclick = async () => {
@@ -3176,11 +3904,17 @@ function bindEvents() {
   };
 
   document.getElementById("schema-template-select").onchange = (e) => {
-    const tplId = e.target.value;
+    const sel = e.target;
+    const tplId = sel.value;
+    const restorePrev = () => {
+      const cur = state.templates.find((t) => t.seasonId === state.config?.seasonId);
+      if (cur) sel.value = cur.id;
+    };
     openConfirmModal({
       title: "Switch Season Schema",
       message: `Switch active game_config.json to '${tplId}'? Existing records and pick lists stay saved.`,
       confirmLabel: "Switch",
+      onCancel: restorePrev,
       onConfirm: async () => {
         const res = await apiFetch("/api/config/apply_template", { method: "POST", body: { templateId: tplId } });
         showToast(res.message);
@@ -3214,23 +3948,57 @@ function bindEvents() {
   window.addEventListener("scroll", closeRowContextMenu, true);
 }
 
+function isAnyModalOpen() {
+  return Boolean(
+    state.cmdOpen
+    || document.getElementById("confirm-modal")?.classList.contains("open")
+    || document.getElementById("raw-viewer-modal")?.classList.contains("open")
+    || document.getElementById("video-modal")?.classList.contains("open")
+    || document.getElementById("upload-modal")?.classList.contains("open"),
+  );
+}
+
 function bindShortcuts() {
   document.addEventListener("keydown", (e) => {
-    const tag = (e.target.tagName || "").toLowerCase();
-    const typing = tag === "input" || tag === "textarea" || tag === "select";
-    if (e.key === "Escape") {
-      hideTooltip();
-      closeRowContextMenu();
-      closePointPopover();
-      closeCustomizeDrawer();
-      closeRawViewerModal();
-      closeMatchVideoModal();
-      closeUploadModal();
+    const k = e.key.toLowerCase();
+
+    // Cmd/Ctrl+K toggles Quick Jump Command Palette anywhere
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && k === "k") {
+      e.preventDefault();
+      if (state.cmdOpen) closeCommandPalette();
+      else openCommandPalette();
       return;
     }
+
+    // Strict topmost-only Escape stack
+    if (e.key === "Escape") {
+      hideTooltip();
+      if (state.cmdOpen) { closeCommandPalette(); return; }
+      if (document.getElementById("confirm-modal")?.classList.contains("open")) { closeConfirmModal(true); return; }
+      if (document.getElementById("row-context-menu")?.classList.contains("open")) { closeRowContextMenu(); return; }
+      if (document.getElementById("raw-viewer-modal")?.classList.contains("open")) { closeRawViewerModal(); return; }
+      if (document.getElementById("video-modal")?.classList.contains("open")) { closeMatchVideoModal(); return; }
+      if (document.getElementById("upload-modal")?.classList.contains("open")) { closeUploadModal(); return; }
+      if (state.customizeOpen) { closeCustomizeDrawer(); return; }
+      if (document.getElementById("point-popover")?.classList.contains("open")) { closePointPopover(); return; }
+      return;
+    }
+
+    // Never intercept OS/browser modifier combos (Cmd/Ctrl+C/F/L/P/T, Alt+...)
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+    const tag = (e.target.tagName || "").toLowerCase();
+    const typing = tag === "input" || tag === "textarea" || tag === "select";
     if (typing) return;
 
-    const k = e.key.toLowerCase();
+    // Inside Video Modal: allow Left/Right arrows to step matches; block all other shortcuts
+    if (document.getElementById("video-modal")?.classList.contains("open") && !document.getElementById("raw-viewer-modal")?.classList.contains("open")) {
+      if (e.key === "ArrowLeft") { e.preventDefault(); stepVideoMatch(-1); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); stepVideoMatch(1); }
+      return;
+    }
+    if (isAnyModalOpen()) return;
+
     if (e.key === "/") {
       e.preventDefault();
       if (state.view === "matches") {
@@ -3251,12 +4019,29 @@ function bindShortcuts() {
       state.density = state.density === "projector" ? "normal" : "projector";
       localStorage.setItem("sc_density", state.density);
       localStorage.setItem("sc_projector", state.density === "projector" ? "on" : "off");
+      state.compareChartSig = "";
       applyDisplayPrefs();
       renderActiveView();
     } else if (k === "t") document.getElementById("toggle-theme-btn").click();
     else if (k === "f") {
       if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
       else document.exitFullscreen?.();
+    } else if (state.view === "dashboard" && state.activeTeam !== null) {
+      if (e.key === "[") { e.preventDefault(); stepActiveTeam(-1); }
+      else if (e.key === "]") { e.preventDefault(); stepActiveTeam(1); }
+    } else if (state.view === "dashboard" && state.activeTeam === null && state.dashFilteredTeams.length > 0) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const len = state.dashFilteredTeams.length;
+        if (state.dashFocusIdx < 0) state.dashFocusIdx = e.key === "ArrowDown" ? 0 : len - 1;
+        else state.dashFocusIdx = (state.dashFocusIdx + (e.key === "ArrowDown" ? 1 : -1) + len) % len;
+        const rows = document.querySelectorAll("#dashboard-table tbody tr[data-team-row]");
+        rows.forEach((tr, i) => tr.classList.toggle("kb-focus", i === state.dashFocusIdx));
+        rows[state.dashFocusIdx]?.scrollIntoView({ block: "nearest" });
+      } else if (e.key === "Enter" && state.dashFocusIdx >= 0 && state.dashFilteredTeams[state.dashFocusIdx] != null) {
+        e.preventDefault();
+        openTeamBreakdown(state.dashFilteredTeams[state.dashFocusIdx]);
+      }
     }
   });
 }

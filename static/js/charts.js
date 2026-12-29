@@ -8,12 +8,17 @@ function cssVar(name) {
 
 export function getThemeTokens() {
   const big = document.documentElement.dataset.projector === "on";
+  const isDark = document.documentElement.dataset.theme === "dark";
   return {
+    isDark,
     ink: cssVar("--ink") || "#141413",
     axis: cssVar("--chart-axis") || "#43413B",
     grid: cssVar("--chart-grid") || "#DFDCD2",
     ref: cssVar("--chart-ref") || "#66635B",
     surface: cssVar("--chart-surface") || "#FFFFFF",
+    tooltipBg: isDark ? "#1E2430" : "#141413",
+    tooltipFg: isDark ? "#F2F4F7" : "#FFFFFF",
+    tooltipBorder: isDark ? "#3A4456" : "#43413B",
     danger: cssVar("--red") || "#C42B1C",
     fontFamily: '"IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
     monoFamily: '"IBM Plex Mono", ui-monospace, Menlo, monospace',
@@ -34,6 +39,14 @@ export function getThemeTokens() {
 
 export const POINT_STYLES = ["circle", "rect", "triangle", "rectRot", "star", "crossRot"];
 
+export function destroyChart(key) {
+  const chart = chartRegistry.get(key);
+  if (chart) {
+    chart.destroy();
+    chartRegistry.delete(key);
+  }
+}
+
 export function destroyChartsByPrefix(prefix) {
   for (const [key, chart] of Array.from(chartRegistry.entries())) {
     if (key.startsWith(prefix)) {
@@ -44,11 +57,7 @@ export function destroyChartsByPrefix(prefix) {
 }
 
 function prepareCanvas(key, canvas) {
-  const prev = chartRegistry.get(key);
-  if (prev) {
-    prev.destroy();
-    chartRegistry.delete(key);
-  }
+  destroyChart(key);
   if (canvas && typeof Chart !== "undefined" && Chart.getChart) {
     const attached = Chart.getChart(canvas);
     if (attached) attached.destroy();
@@ -62,13 +71,13 @@ function register(key, instance) {
 
 function tooltipStyle(tokens) {
   return {
-    backgroundColor: tokens.ink,
-    titleColor: tokens.surface,
-    bodyColor: tokens.surface,
-    borderColor: tokens.ref,
+    backgroundColor: tokens.tooltipBg,
+    titleColor: tokens.tooltipFg,
+    bodyColor: tokens.tooltipFg,
+    borderColor: tokens.tooltipBorder,
     borderWidth: 1,
     padding: 9,
-    cornerRadius: 3,
+    cornerRadius: 4,
     titleFont: { family: tokens.monoFamily, size: tokens.fontSize, weight: "600" },
     bodyFont: { family: tokens.fontFamily, size: tokens.fontSize },
     boxPadding: 4,
@@ -203,7 +212,7 @@ export function renderCompareMetricLine(key, canvas, teams, metricKey, metricLab
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      animation: { duration: 480, easing: "easeOutQuart" },
+      animation: { duration: 320, easing: "easeOutQuart" },
       onHover: (evt, elements) => {
         evt.native.target.style.cursor = elements.length ? "pointer" : "default";
       },
@@ -282,7 +291,7 @@ export function renderCompareEnumBar(key, canvas, teams, enumKey, enumValues) {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      animation: { duration: 480, easing: "easeOutQuart" },
+      animation: { duration: 320, easing: "easeOutQuart" },
       plugins: {
         legend: {
           position: "top",
@@ -314,27 +323,39 @@ export function renderCompareEnumBar(key, canvas, teams, enumKey, enumValues) {
 }
 
 // Team breakdown: stacked phase bar per match
-export function renderTeamPhaseBar(key, canvas, team, config) {
+export function renderTeamPhaseBar(key, canvas, team, config, onBarClick) {
   prepareCanvas(key, canvas);
   const tokens = getThemeTokens();
   const phases = config.phases || [];
   const hist = team.matchHistory || [];
+  const darkPhasePalette = [tokens.series[0], tokens.series[2], tokens.series[3], tokens.series[5]];
 
   const chart = new Chart(canvas, {
     type: "bar",
     data: {
       labels: hist.map((m) => `M${m.matchnum}`),
-      datasets: phases.map((ph) => ({
+      datasets: phases.map((ph, idx) => ({
         label: ph.label,
         data: hist.map((m) => m.phasePoints[ph.key] || 0),
-        backgroundColor: ph.color,
+        backgroundColor: tokens.isDark ? darkPhasePalette[idx % darkPhasePalette.length] : ph.color,
+        borderRadius: idx === phases.length - 1 ? 2 : 0,
         maxBarThickness: 42,
       })),
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      animation: { duration: 480, easing: "easeOutQuart" },
+      animation: { duration: 320, easing: "easeOutQuart" },
+      onHover: (evt, elements) => {
+        if (onBarClick) evt.native.target.style.cursor = elements.length ? "pointer" : "default";
+      },
+      onClick: (evt, elements, ch) => {
+        if (!elements.length || !onBarClick) return;
+        const m = hist[elements[0].index];
+        ch.tooltip?.setActiveElements([], { x: 0, y: 0 });
+        ch.update("none");
+        if (m) onBarClick(m);
+      },
       plugins: {
         legend: {
           position: "top",
@@ -352,7 +373,10 @@ export function renderTeamPhaseBar(key, canvas, team, config) {
             },
             afterBody: (items) => {
               const m = hist[items[0].dataIndex];
-              return m.notes ? [`Note: ${m.notes}`] : [];
+              const lines = [];
+              if (m.notes) lines.push(`Note: ${m.notes}`);
+              if (onBarClick) lines.push("Click bar to open match video / .txt");
+              return lines;
             },
           },
         },
@@ -390,6 +414,7 @@ export function renderTeamLinesChart(key, canvas, team, metricDefs, onPointClick
     backgroundColor: tokens.series[i % tokens.series.length],
     pointStyle: POINT_STYLES[i % POINT_STYLES.length],
     pointRadius: tokens.pointRadius,
+    pointHoverRadius: tokens.pointRadius + 2.5,
     borderWidth: tokens.lineWidth,
     tension: 0.14,
   }));
@@ -400,12 +425,16 @@ export function renderTeamLinesChart(key, canvas, team, metricDefs, onPointClick
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      animation: { duration: 480, easing: "easeOutQuart" },
+      animation: { duration: 320, easing: "easeOutQuart" },
+      onHover: (evt, elements) => {
+        evt.native.target.style.cursor = elements.length ? "pointer" : "default";
+      },
       onClick: (evt, elements, ch) => {
         if (!elements.length || !onPointClick) return;
         const el = elements[0];
         const pt = ch.data.datasets[el.datasetIndex].data[el.index];
-        onPointClick(evt.native, [{ ...pt, colorHex: ch.data.datasets[el.datasetIndex].borderColor }], pt.metricLabel);
+        const stacked = collectStackedPoints(ch, pt.x, pt.y);
+        onPointClick(evt.native, stacked.length ? stacked : [{ ...pt, colorHex: ch.data.datasets[el.datasetIndex].borderColor }], pt.metricLabel);
       },
       plugins: {
         legend: {
@@ -431,6 +460,7 @@ export function renderTeamLinesChart(key, canvas, team, metricDefs, onPointClick
         },
       },
     },
+    plugins: [makeStackBadgePlugin(tokens)],
   });
   return register(key, chart);
 }
@@ -456,7 +486,7 @@ export function renderTeamEnumBar(key, canvas, team, enumKey, enumValues) {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      animation: { duration: 480, easing: "easeOutQuart" },
+      animation: { duration: 320, easing: "easeOutQuart" },
       plugins: {
         legend: { display: false },
         tooltip: {

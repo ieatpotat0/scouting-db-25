@@ -396,6 +396,34 @@ class ScoutingDashboardTestCase(unittest.TestCase):
         self.assertEqual(t_all["primaryMean"], 25.0)
         self.assertEqual(t_clean["primaryMean"], 50.0)
 
+    def test_overview_includes_team_meta_and_seed_excludes_dnp(self):
+        # Save meta on an unscouted team and mark a scouted team DNP
+        res_un = self.client.put("/api/teams/999/meta", json={
+            "nickname": "Unscouted Bot",
+            "tier": "A",
+            "tags": ["Auto"],
+            "pitNotes": "Clean swerve",
+        })
+        self.assertEqual(res_un.status_code, 200)
+
+        ov = self.client.get("/api/overview").get_json()
+        self.assertIn("teamMeta", ov)
+        self.assertIn("999", ov["teamMeta"])
+        self.assertEqual(ov["teamMeta"]["999"]["tier"], "A")
+        self.assertEqual(ov["teamMeta"]["999"]["pitNotes"], "Clean swerve")
+
+        # Mark an existing scouted team as DNP and verify Auto-Rank seed excludes it
+        first_team = ov["overview"]["teams"][0]["teamnum"]
+        self.assertEqual(
+            self.client.put(f"/api/teams/{first_team}/meta", json={"tier": "DNP"}).status_code,
+            200,
+        )
+        pl_id = ov["pickLists"][0]["id"]
+        seeded = self.client.post(f"/api/pick_lists/{pl_id}/seed", json={}).get_json()["pickList"]
+        seeded_nums = [it["teamnum"] for it in seeded["items"]]
+        self.assertNotIn(first_team, seeded_nums)
+        self.assertGreaterEqual(len(seeded_nums), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

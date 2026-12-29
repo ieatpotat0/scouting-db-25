@@ -200,6 +200,7 @@ def api_overview():
     data_health = analytics.compute_data_health(records, cfg)
     return jsonify({
         "overview": overview,
+        "teamMeta": {str(k): v for k, v in team_meta.items()},
         "dataHealth": data_health,
         "pickLists": db.fetch_pick_lists(db_path),
         "event": db.fetch_event_summary(db_path=db_path),
@@ -606,7 +607,8 @@ def api_seed_pick_list(list_id: int):
     cfg = _load_active_config()
     db_path = _current_db_path()
     records = db.fetch_records(season_id=cfg["seasonId"], db_path=db_path)
-    overview = analytics.compute_overview(records, cfg, exclude_outliers=exclude_outliers)
+    team_meta = db.fetch_all_team_meta(db_path)
+    overview = analytics.compute_overview(records, cfg, team_meta=team_meta, exclude_outliers=exclude_outliers)
     key = metric_key or cfg.get("primaryMetric", "total_points")
 
     def sort_val(t: dict[str, Any]) -> float:
@@ -616,7 +618,10 @@ def api_seed_pick_list(list_id: int):
             return float(t["rates"][key]["percent"])
         return float(t["primaryMean"])
 
-    ordered = sorted(overview["teams"], key=lambda t: (-sort_val(t), t["teamnum"]))
+    ordered = sorted(
+        (t for t in overview["teams"] if t.get("tier") != "DNP"),
+        key=lambda t: (-sort_val(t), t["teamnum"]),
+    )
     items = [{"teamnum": t["teamnum"], "picked": False, "note": ""} for t in ordered]
     updated = db.update_pick_list(list_id=list_id, items=items, db_path=db_path)
     if updated is None:

@@ -91,7 +91,11 @@
           <div class="stat-ribbon">
             <div class="toolbar-group">
               <button class="btn" id="team-back-btn">← All Teams</button>
-              <select class="field-select mono" id="team-switcher-select" style="font-weight:700; min-width:155px;"></select>
+              <div class="stepper-group">
+                <button class="btn btn-icon" id="team-prev-btn" title="Previous team ([)" aria-label="Previous team">‹</button>
+                <select class="field-select mono" id="team-switcher-select" style="font-weight:700; min-width:155px;"></select>
+                <button class="btn btn-icon" id="team-next-btn" title="Next team (])" aria-label="Next team">›</button>
+              </div>
               <span class="mono" id="team-rank-label" style="color:var(--ink-muted); font-weight:600;"></span>
             </div>
             <div class="toolbar-group">
@@ -126,7 +130,6 @@
             <button class="seg-btn active" data-csub="teams" id="csub-teams">Compare Teams</button>
             <button class="seg-btn" data-csub="strategy" id="csub-strategy">Matchup &amp; Synergy</button>
           </div>
-          <div class="toolbar-group" id="compare-sub-actions"></div>
         </div>
 
         <!-- 2A. Multi-graph compare -->
@@ -435,7 +438,7 @@
           <button class="swatch-btn" data-accent="crimson"><span class="swatch-dot" style="background:#B81D24;"></span>Red</button>
           <button class="swatch-btn" data-accent="gold"><span class="swatch-dot" style="background:#B26200;"></span>Amber</button>
           <button class="swatch-btn" data-accent="emerald"><span class="swatch-dot" style="background:#0F7B5F;"></span>Green</button>
-          <button class="swatch-btn" data-accent="graphite"><span class="swatch-dot" style="background:#2D3748;"></span>Neutral</button>
+          <button class="swatch-btn" data-accent="graphite"><span class="swatch-dot" style="background:#64748B;"></span>Neutral</button>
         </div>
       </div>
 
@@ -525,6 +528,10 @@
           <span class="mono" id="video-modal-score"></span>
         </div>
         <div class="toolbar-group">
+          <div class="stepper-group" id="video-stepper-group" style="display:none;">
+            <button class="btn btn-sm" id="video-prev-btn" title="Previous match (←)" aria-label="Previous match">‹ Prev</button>
+            <button class="btn btn-sm" id="video-next-btn" title="Next match (→)" aria-label="Next match">Next ›</button>
+          </div>
           <button class="btn btn-sm" id="video-prep-btn" style="display:none;">3v3 Matchup</button>
           <a class="btn btn-sm" id="video-yt-link" target="_blank" rel="noopener noreferrer" style="display:none;">YouTube ↗</a>
           <a class="btn btn-sm" id="video-tba-link" target="_blank" rel="noopener noreferrer" style="display:none;">TBA ↗</a>
@@ -626,7 +633,7 @@
       <div class="divider-row">
         <div class="toolbar-group">
           <button class="btn btn-sm" id="modal-preview-exports-btn">View Exports</button>
-          <a class="btn btn-sm" href="/api/export/teams.csv">Teams CSV</a>
+          <a class="btn btn-sm" id="export-teams-csv-link" href="/api/export/teams.csv">Teams CSV</a>
           <a class="btn btn-sm" href="/api/export/records.txt">Raw TXT</a>
           <a class="btn btn-sm" href="/api/export/backup.db">Backup DB</a>
         </div>
@@ -649,6 +656,22 @@
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
         <button class="btn" id="modal-cancel-btn">Cancel</button>
         <button class="btn btn-danger" id="modal-confirm-btn">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick jump command palette (Cmd/Ctrl+K) -->
+  <div class="modal-backdrop cmd-backdrop" id="cmd-palette" role="dialog" aria-modal="true" aria-label="Quick Jump">
+    <div class="cmd-box">
+      <div class="cmd-input-row">
+        <input type="text" class="cmd-input" id="cmd-input" placeholder="Jump to team, match (Q12), or action…" autocomplete="off" spellcheck="false">
+        <kbd class="cmd-kbd">ESC</kbd>
+      </div>
+      <div class="cmd-list" id="cmd-list" role="listbox"></div>
+      <div class="cmd-foot">
+        <span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span>
+        <span><kbd>↵</kbd> Open</span>
+        <span><kbd>⌘K</kbd> Toggle</span>
       </div>
     </div>
   </div>
